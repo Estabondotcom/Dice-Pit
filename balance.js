@@ -26,7 +26,7 @@ for (const [version, delay] of [
       const ais = [a, b],
         count = 100;
       const rows = Object.fromEntries(
-        simulate({ r: { ...defaults, delay, start: 100 }, ais, count, limit: 500, rng }),
+        simulate({ r: { ...defaults, delay, start: 100, roundLimit: 0 }, ais, count, limit: 500, rng }),
       );
       ais.forEach((name, j) => {
         const prefix = "P" + (j + 1) + " " + name;

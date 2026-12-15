@@ -45,6 +45,7 @@ if (!prefs.startMigrated) {
   prefs.startMigrated = true;
   save("prefs", prefs);
 }
+prefs.r.roundLimit ??= defaults.roundLimit;
 let stats = read("stats", {});
 let g, history, model, selected, plan;
 const active = () => ["summon", "raise"].includes(g.phase);
@@ -221,14 +222,14 @@ const who = (i) => (i === 0 ? "You" : prefs.ai);
 const netGold = (p) => (p.net > 0 ? "+" : "") + p.net + " gold net";
 const outcome = (h) =>
   h.winner === null
-    ? "Tie · " + h.carry + " carried"
+    ? "Tie · " + h.carry + (h.gameWinner === null ? " carried" : " left in pot")
     : who(h.winner) + (h.winner ? " wins · " : " win · ") + netGold(h.players[h.winner]);
 const duels = (h) =>
-  [h.runoff, h.sudden]
+  [h.runoff, h.sudden, h.tiebreak]
     .map((a, i) =>
       a.length
         ? " · " +
-          (i ? "Sudden death" : "Pot playoff") +
+          ["Pot playoff", "Sudden death", "D20 tiebreak"][i] +
           " " +
           a.map((x) => x.join(" vs ")).join(", ")
         : "",
@@ -241,6 +242,7 @@ function render() {
     "phase",
     "Round " +
       g.round +
+      (g.r.roundLimit ? " / " + g.r.roundLimit : "") +
       " <em>◆</em> " +
       {
         summon: "Initial summon",
@@ -310,7 +312,11 @@ function render() {
   if (playing) update();
   else
     hint(
-      g.winner === null
+      h.atLimit
+        ? (g.winner ? "Defeat" : "Victory") + " · Round limit · " +
+          (h.tiebreak.length ? "D20 tiebreak" : "Most gold") +
+          " · " + h.players.map(p => p.gold).join(" vs ")
+        : g.winner === null
         ? "Cooldowns shown for next round. Pot remaining · " + g.pot
         : (g.winner ? "Defeat" : "Victory") +
             " · " +
@@ -339,7 +345,7 @@ function render() {
 import { validate } from "./config.js";
 const dialog = document.querySelector("dialog");
 const experimental = (r = prefs.r) =>
-  JSON.stringify({ ...r, start: defaults.start }) !== JSON.stringify(defaults);
+  JSON.stringify({ ...r, start: defaults.start, roundLimit: defaults.roundLimit }) !== JSON.stringify(defaults);
 const field = (key, title, value, min = 1, max = 1000000, step = 1) =>
   "<label>" +
   title +
@@ -375,9 +381,11 @@ function preset(delay) {
   if (dice.every((d) => delay[d] === 1)) return "1.0";
   return "custom";
 }
+const limitField = r => field("roundLimit", "Round limit (0 = off)", r.roundLimit, 0, 10000);
 function rulesForm(r) {
   return (
     field("start", "Starting gold", r.start) +
+    limitField(r) +
     '<label>Cooldowns<select id="preset"><option value="1.1">1.1 — Graduated</option><option value="1.0">1.0 — Original</option><option value="custom" disabled>Custom</option></select></label>' +
     "<details><summary>Experimental rules</summary>" +
     dice.map((d) => field("d" + d, "D" + d + " cost", r.cost[d])).join("") +
@@ -449,8 +457,9 @@ function record(h) {
           "</p>",
       )
       .join("") +
-    "<p>Carryover " +
+    (h.gameWinner === null ? "<p>Carryover " : "<p>Remaining pot ") +
     h.carry +
+    (h.atLimit ? " · Round limit" : "") +
     (h.gameWinner !== null ? " · Game won by " + who(h.gameWinner) : "") +
     "</p></details>"
   );
@@ -476,7 +485,9 @@ ${cooldownTable(defaults)}
 <p>For example, summon a D20 in round 1 and it sits out rounds 2, 3 and 4. It returns in round 5.</p>
 <p>Both racks show how many rounds are left. At reveal, the count starts with the next round. Wins, losses, ties and critical refunds all follow the same schedule. Unused dice never start a new cooldown.</p>
 <h3>5 · Elimination</h3>
-<p>After payouts, you lose if you cannot afford any die available next round. The D4 is always ready next round, so 2 gold keeps you in the game. If neither side can play, free D20 rolls decide the game, repeating ties without refunds.</p>`;
+<p>After payouts, you lose if you cannot afford any die available next round. The D4 is always ready next round, so 2 gold keeps you in the game. If neither side can play, free D20 rolls decide the game, repeating ties without refunds.</p>
+<h3>6 · Round limit</h3>
+<p>Games last up to ${defaults.roundLimit} rounds by default. If both sides survive the final payout, the player with more gold wins. Gold left in a tied pot counts for neither side. Equal balances trigger free D20 rolls until one player rolls higher, with no refunds. Change the limit in Settings or enter 0 to play until elimination.</p>`;
 function show(page, r = prefs.r) {
   let body = "";
   if (page === "rules") {
@@ -493,10 +504,11 @@ function show(page, r = prefs.r) {
       "<h2>Settings</h2><form>" +
       selectAI("ai", "Opponent", prefs.ai) +
       field("start", "Starting gold", prefs.r.start) +
+      limitField(prefs.r) +
       field("speed", "Animation speed ×", prefs.speed, 0.25, 4, 0.25) +
       field("sound", "Sound", prefs.sound) +
       field("fast", "Fast play", prefs.fast) +
-      '<p>Changing gold or opponent starts a new game.</p><button type="submit">Save settings</button><button name="fresh">New game</button></form><button data-open="playtest">Playtesting</button><button data-open="rules">Rules</button><h3>Lifetime statistics</h3>' +
+      '<p>Changing gold, round limit or opponent starts a new game.</p><button type="submit">Save settings</button><button name="fresh">New game</button></form><button data-open="playtest">Playtesting</button><button data-open="rules">Rules</button><h3>Lifetime statistics</h3>' +
       names
         .map((n) =>
           stats[n]
@@ -571,6 +583,7 @@ function show(page, r = prefs.r) {
           page === "playtest" ||
           e.submitter?.name === "fresh" ||
           rules.start !== prefs.r.start ||
+          rules.roundLimit !== prefs.r.roundLimit ||
           f.ai.value !== prefs.ai;
         prefs.r = rules;
         if (page === "settings")
@@ -602,7 +615,8 @@ function simulationForm(r) {
     selectAI("one", "Player 1", "Tactical") +
     selectAI("two", "Player 2", "Aggressive") +
     field("count", "Games · 100 / 1,000 / 10,000", 100, 1, 10000) +
-    field("limit", "Round limit", 500, 1, 10000) +
+    field("limit", "Simulation cutoff", 500, 1, 10000) +
+    "<p>Games still running at the simulation cutoff count as unfinished.</p>" +
     rulesForm(r) +
     '<button type="submit">Run batch</button></form><div id="results"></div>'
   );

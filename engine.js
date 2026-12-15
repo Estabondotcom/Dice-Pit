@@ -119,6 +119,13 @@ function settle(g, rng) {
   const sudden = players.every((p) => p.out) ? duel() : [];
   if (sudden.length) g.winner = Number(sudden.at(-1)[0] < sudden.at(-1)[1]);
   else if (players.some((p) => p.out)) g.winner = Number(players[0].out);
+  const atLimit = g.winner === null && r.roundLimit > 0 && round >= r.roundLimit;
+  const tiebreak = [];
+  if (atLimit) {
+    const lead = players[0].gold - players[1].gold;
+    if (lead === 0) tiebreak.push(...duel());
+    g.winner = lead ? Number(lead < 0) : Number(tiebreak.at(-1)[0] < tiebreak.at(-1)[1]);
+  }
   g.phase = g.winner === null ? "result" : "over";
   check(
     sum(players.map((p) => p.gold)) + g.pot === 2 * r.start,
@@ -133,6 +140,8 @@ function settle(g, rng) {
     runoff,
     sudden,
     players,
+    atLimit,
+    tiebreak,
     gameWinner: g.winner,
   };
 }

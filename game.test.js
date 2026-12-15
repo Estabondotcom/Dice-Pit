@@ -262,3 +262,42 @@ test("new games start with 50 gold each and allow custom balances", () => {
   assert.deepEqual(game().players.map((p) => p.gold), [50, 50]);
   assert.deepEqual(game({ ...defaults, start: 100 }).players.map((p) => p.gold), [100, 100]);
 });
+test("default limit resolves after round 100 with repeated free D20 tiebreaks", () => {
+  const g = game();
+  for (let round = 1; round < 100; round++) {
+    start(g, a([4]));
+    end(g, [.99, .99]);
+    next(g);
+  }
+  start(g, a([4]));
+  const h = end(g, [0, 0, .2, .2, 0, .99]);
+  assert.equal(h.atLimit, true);
+  assert.deepEqual(h.tiebreak, [[5,5],[1,20]]);
+  assert.equal(g.winner, 1);
+  assert.equal(g.pot, 4);
+  assert.deepEqual(g.players.map(p => p.gold), [48,48]);
+  assert.throws(() => next(g));
+});
+test("final gold decides after refunds even if the last round ties", () => {
+  const g = game({...defaults, roundLimit: 1});
+  start(g, a([4]), a([6]));
+  const h = end(g, [.99, .6]);
+  assert.equal(h.winner, null);
+  assert.equal(h.gameWinner, 0);
+  assert.equal(g.pot, 3);
+});
+test("limit can be disabled and invalid settings are rejected", () => {
+  for (const roundLimit of [-1, 1.5, 10001]) assert.throws(() => game({...defaults, roundLimit}));
+  const g = game({...defaults, roundLimit: 0});
+  for (let i=0;i<101;i++) {
+    start(g, a([4]));
+    end(g,[.99,.99]);
+    next(g);
+  }
+  assert.equal(g.round,102);
+});
+test("match limit takes precedence over simultaneous simulation cutoff", () => {
+  const rows = Object.fromEntries(simulate({r:{...defaults,roundLimit:1},count:5,limit:1,ais:["Strongest","Adaptive"]}));
+  assert.equal(rows.Unfinished,0);
+  assert.equal(rows["Rounds played"],5);
+});

@@ -17,6 +17,8 @@ Start with 50 gold per player. Tap one to three different dice and confirm. Cost
 
 Highest sum collects the pot after all maximum rolls refund their standard costs. Ties carry the rest. After settlement, anyone unable to afford a die available next round is out. Under 1.1 the D4 is always ready between rounds, so a balance below 2 gold loses.
 
+Games default to **100 rounds**. Change **Settings → Round limit** or enter **0** to play until elimination. Changing the limit starts a new game. The last round resolves normally, including elimination. If both players survive, the larger gold balance wins. Neither player gets credit for an unclaimed pot. Equal balances trigger free D20 rolls until one player wins, without refunds.
+
 ### Version 1.1 cooldowns
 
 D4, D6 and D8 can be summoned every round, once each per round. A D20 summoned in round 1 sits out rounds 2, 3 and 4 and returns in round 5.
@@ -36,11 +38,11 @@ Both racks show the price and full cooldown (◷). The countdown includes the cu
 
 Open Settings → Playtesting or Simulate. Pick 1.0 Original (one round for every die) or 1.1 Graduated (default). Presets change only cooldowns. Expand Experimental rules to edit individual timers from 0 to 100 rounds. Apply playtesting changes by starting a new game. Existing standard saves migrate to 1.1 while custom universal delays other than one are copied to each die. Statistics are retained. Restore default rules resets the form. Starting gold is configurable independently. Refunds round down per die. If claims exceed the pot each claim receives floor(claim × pot / total claims). Remaining coins follow ordinary settlement. Disabling carry uses free D20 pairs to break pot ties. With long cooldowns even wealthy players can run out of playable dice.
 
-Simulate runs a separate worker using the same engine. Select both seats, a batch size up to 10,000, round limit and rules. Closing the dialog stops the worker. Export CSV after completion. Win rates and lengths exclude unfinished games. Round metrics include all played rounds, even in unfinished games. Dice usage is the proportion of rounds in which that seat used the die. Overpayment measures final unused credit. Cooldown eliminations count players who could afford a die if all were ready.
+Simulate runs a separate worker using the same engine. Select both seats, a batch size up to 10,000, round limit and rules. The separate simulation cutoff (default 500 rounds) marks games still running as unfinished. Closing the dialog stops the worker. Export CSV after completion. Win rates and lengths exclude unfinished games. Round metrics include all played rounds, even in unfinished games. Dice usage is the proportion of rounds in which that seat used the die. Overpayment measures final unused credit. Cooldown eliminations count players who could afford a die if all were ready.
 
 ## Historical strategy comparison (100 gold)
 
-Run `node balance.js > balance.csv` to reproduce the [matchup report](balance.csv). The same simulation module powers the browser worker and this seeded run. Each pair plays 100 games per preset with 100 starting gold and a 500-round cap. The two rows per pair show opposite perspectives on the same games. Results below pool finished games against the other six strategies. Lengths are mean rounds per finished game.
+Run `node balance.js > balance.csv` to reproduce the [matchup report](balance.csv). The same simulation module powers the browser worker and this seeded run. Each pair plays 100 games per preset with 100 starting gold with the match limit off and a 500-round simulation cutoff. The two rows per pair show opposite perspectives on the same games. Results below pool finished games against the other six strategies. Lengths are mean rounds per finished game.
 
 | Strategy | 1.0 wins | 1.1 wins | 1.0 length | 1.1 length |
 |---|---:|---:|---:|---:|

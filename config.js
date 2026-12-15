@@ -17,6 +17,7 @@ export const defaults = {
   extra: true,
   carry: true,
   cost: Object.fromEntries(dice.map((d) => [d, d / 2])),
+  roundLimit: 100,
 };
 export const names = [
   "Random",
@@ -35,6 +36,7 @@ export function validate(r) {
   const integer = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
   check(
     integer(r.start, 1, 1000000) &&
+      integer(r.roundLimit, 0, 10000) &&
       integer(r.max, 1, 6) &&
       dice.every((d) => integer(r.delay?.[d], 0, 100)) &&
       Number.isFinite(r.mult) &&

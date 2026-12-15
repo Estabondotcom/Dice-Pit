@@ -27,7 +27,7 @@ export function simulate(
       const h = commit(g, "raise", actions(), rng);
       rounds++;
       ties += Number(h.players[0].total === h.players[1].total);
-      carries += Number(h.carry > 0);
+      carries += Number(h.carry > 0 && h.gameWinner === null);
       peak = Math.max(peak, h.gross);
       sudden += Number(h.sudden.length > 0);
       h.players.forEach((p, i) => {
@@ -56,7 +56,8 @@ export function simulate(
   const rows = [
     ["Games", count],
     ["Unfinished", count - n],
-    ["Round limit", limit],
+    ["Simulation cutoff", limit],
+    ["Round limit", r.roundLimit || "Off"],
     ["Rounds played", rounds],
   ];
   ais.forEach((a, i) => {
