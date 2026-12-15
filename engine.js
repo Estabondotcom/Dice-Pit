@@ -108,7 +108,9 @@ function settle(g, rng) {
   }
   for (const p of players) {
     for (const d of dice)
-      p.cd[d] = p.dice.includes(d) ? r.delay : Math.max(0, (p.cd[d] || 0) - 1);
+      p.cd[d] = p.dice.includes(d)
+        ? r.delay[d]
+        : Math.max(0, (p.cd[d] || 0) - 1);
     const affordable = dice.filter((d) => r.cost[d] <= p.gold);
     p.out = !affordable.some((d) => !p.cd[d]);
     p.blocked = p.out && affordable.length > 0;

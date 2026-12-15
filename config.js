@@ -1,8 +1,18 @@
 export const dice = [4, 6, 8, 10, 12, 20];
+export const original = Object.fromEntries(dice.map((d) => [d, 1]));
+export const strategies = [
+  "Strongest",
+  "Small trio",
+  "Sacrifice",
+  "Save trio",
+  "Stagger",
+  "Tactical",
+  "Adaptive",
+];
 export const defaults = {
   start: 100,
   max: 3,
-  delay: 1,
+  delay: { 4: 0, 6: 0, 8: 0, 10: 1, 12: 2, 20: 3 },
   mult: 1,
   extra: true,
   carry: true,
@@ -26,7 +36,7 @@ export function validate(r) {
   check(
     integer(r.start, 1, 1000000) &&
       integer(r.max, 1, 6) &&
-      integer(r.delay, 0, 100) &&
+      dice.every((d) => integer(r.delay?.[d], 0, 100)) &&
       Number.isFinite(r.mult) &&
       r.mult >= 0 &&
       r.mult <= 100 &&

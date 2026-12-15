@@ -1,7 +1,10 @@
 import { game, commit, next, view } from "./engine.js";
 import { dice } from "./config.js";
 import { choose, observe } from "./ai.js";
-export function simulate({ r, count, limit, ais }, progress = () => {}) {
+export function simulate(
+  { r, count, limit, ais, rng = Math.random },
+  progress = () => {},
+) {
   const wins = [0, 0],
     lengths = [],
     usage = ais.map(() => Object.fromEntries(dice.map((d) => [d, 0])));
@@ -19,9 +22,9 @@ export function simulate({ r, count, limit, ais }, progress = () => {}) {
       models = [{}, {}];
     while (true) {
       const actions = () =>
-        ais.map((name, i) => choose(name, view(g, i), models[i]));
-      commit(g, "summon", actions());
-      const h = commit(g, "raise", actions());
+        ais.map((name, i) => choose(name, view(g, i), models[i], rng));
+      commit(g, "summon", actions(), rng);
+      const h = commit(g, "raise", actions(), rng);
       rounds++;
       ties += Number(h.players[0].total === h.players[1].total);
       carries += Number(h.carry > 0);
@@ -85,7 +88,7 @@ export function simulate({ r, count, limit, ais }, progress = () => {}) {
     ["Starting gold", r.start],
     ["Costs D4–D20", dice.map((d) => r.cost[d]).join(" / ")],
     ["Dice limit", r.max],
-    ["Cooldown", r.delay],
+    ["Cooldown D4–D20", dice.map((d) => r.delay[d]).join(" / ")],
     ["Refund multiplier", r.mult],
     ["Overpay allowed", r.extra],
     ["Carry allowed", r.carry],

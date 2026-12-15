@@ -1,4 +1,4 @@
-import { dice, price, sum } from "./config.js";
+import { dice, price, sum, strategies } from "./config.js";
 const combos = [[]];
 for (const d of dice) combos.push(...combos.map((a) => [...a, d]));
 const mean = (a) => sum(a.map((d) => (d + 1) / 2));
@@ -9,6 +9,9 @@ export function observe(m, p, r) {
   m.freq ??= {};
   const k = key(p.dice);
   m.freq[k] = (m.freq[k] || 0) + 1;
+  m.recent ??= [];
+  m.recent.push(k);
+  if (m.recent.length > 16) m.recent.shift();
   const sample = {
     initial: p.initial,
     raises: +(p.raise > 0),
@@ -20,7 +23,30 @@ export function observe(m, p, r) {
   for (const [k, v] of Object.entries(sample))
     m[k] = (m[k] || 0) + (v - (m[k] || 0)) / n;
 }
-function prediction({ other: o, r, phase }, m) {
+export function repeating(recent = []) {
+  for (let period = 1; period <= recent.length / 2; period++) {
+    if (
+      recent
+        .slice(-period)
+        .every((k, i) => k === recent[recent.length - period * 2 + i])
+    )
+      return recent.at(-period);
+  }
+}
+// Expected strength lost over the next three rounds, discounted by distance.
+function downtime(r, hand, cd) {
+  let lost = 0;
+  for (const d of dice) {
+    const turns = hand.includes(d) ? r.delay[d] : Math.max(0, (cd[d] || 0) - 1);
+    lost += Math.max(0, d - 7) * (1 - Math.pow(0.65, turns));
+  }
+  return lost;
+}
+function prediction({ other: o, r, phase }, m, adaptive) {
+  const pattern = repeating(m.recent);
+  let lost = 0,
+    bet = 0,
+    refund = 0;
   // Weight feasible opposing hands by revealed spend and prior completed rounds.
   const target =
     phase === "raise"
@@ -45,16 +71,48 @@ function prediction({ other: o, r, phase }, m) {
         (1 + (12 * (m.freq[key(a)] || 0)) / m.n) *
         Math.exp(-Math.abs(power - m.power) / 10) *
         (a.includes(20) ? 1 - 0.65 * m.saved : 1);
+    if (pattern === key(a)) w *= adaptive ? 80 : 4;
+    lost += w * downtime(r, a, o.cd);
+    bet += w * Math.max(0, c - o.initial);
+    refund += w * sum(a.map((d) => Math.floor(r.cost[d] * r.mult) / d));
     mass += w;
     total += w * power;
     square += w * (variance(a) + power ** 2);
   }
   const avg = total / mass;
-  return { avg, v: Math.max(1, square / mass - avg ** 2) };
+  return {
+    avg,
+    lost: lost / mass,
+    bet: bet / mass,
+    refund: refund / mass,
+    v: Math.max(1, square / mass - avg ** 2),
+  };
+}
+function fixed(name, options, p) {
+  const strongest = (pool) =>
+    pool.reduce((a, b) => (mean(a.add) >= mean(b.add) ? a : b));
+  const cheap = options.reduce((a, b) => (a.pay <= b.pay ? a : b));
+  const small = options.filter((x) => x.add.every((d) => d <= 8));
+  if (name === "Small trio") return strongest(small.length ? small : options);
+  if (name === "Sacrifice" && p.cd[20]) return cheap;
+  if (name === "Save trio")
+    return (
+      options.find((x) => key(x.add) === "10-12-20") ??
+      strongest(small.length ? small : [cheap])
+    );
+  if (name === "Stagger") {
+    const pool = options.filter(
+      (x) => x.add.filter((d) => d >= 10).length <= 1,
+    );
+    return strongest(pool);
+  }
+  return strongest(options);
 }
 export function choose(name, v, m = {}, rand = Math.random) {
   const { r, self: p, phase, pot, other } = v;
   const opening = phase === "summon";
+  const scripted = strategies.slice(0, 5).includes(name);
+  if (scripted && !opening) return { add: [], pay: 0 };
   const options = [];
   for (const add of combos) {
     if (
@@ -67,6 +125,7 @@ export function choose(name, v, m = {}, rand = Math.random) {
       pay = Math.max(0, cost - p.credit);
     if (pay <= p.gold) options.push({ add, pay });
   }
+  if (scripted) return fixed(name, options, p);
   if (name === "Random") {
     const x = options[Math.floor(rand() * options.length)];
     if (r.extra && rand() < 0.2)
@@ -76,7 +135,7 @@ export function choose(name, v, m = {}, rand = Math.random) {
   const deceptive = name === "Deceiver",
     adaptive = name === "Adaptive";
   const forecast = ["Tactical", "Adaptive", "Deceiver"].includes(name)
-    ? prediction(v, adaptive || deceptive ? m : {})
+    ? prediction(v, m, adaptive)
     : null;
   const sacrifice = deceptive && rand() < 0.19;
   let best,
@@ -85,10 +144,12 @@ export function choose(name, v, m = {}, rand = Math.random) {
     const hand = [...p.dice, ...x.add],
       power = mean(hand);
     let score;
-    if (name === "Aggressive") score = power + rand() * 5;
+    if (name === "Aggressive")
+      score = power + rand() * 5 - 0.1 * downtime(r, hand, p.cd);
     else if (name === "Conservative" || sacrifice)
       score =
-        -x.pay +
+        -x.pay -
+        0.35 * downtime(r, hand, p.cd) +
         rand() * 3 +
         power * (sacrifice ? 0 : Math.min(0.8, 0.23 + pot / 100));
     else {
@@ -102,13 +163,16 @@ export function choose(name, v, m = {}, rand = Math.random) {
           ));
       const refund = sum(hand.map((d) => Math.floor(r.cost[d] * r.mult) / d));
       const future = dice.filter(
-        (d) => !(r.delay && hand.includes(d)) && !(p.cd[d] > 1),
+        (d) => !(r.delay[d] && hand.includes(d)) && !(p.cd[d] > 1),
       );
       const risk = p.gold - x.pay < Math.min(...future.map((d) => r.cost[d]));
-      const reserve = r.delay ? sum(hand.map((d) => d * d)) / 145 : 0;
-      const expectedBet = opening
-        ? Math.min(other.gold, forecast.avg)
-        : Math.min(other.gold, Math.max(0, forecast.avg - other.initial));
+      const lost = downtime(r, hand, p.cd);
+      // Penalize synchronized downtime when the opponent can still field strong dice.
+      const carry = opening ? pot : pot - p.initial - other.initial;
+      const reserve =
+        (0.31 * lost + 0.22 * Math.max(0, lost - forecast.lost)) /
+        (1 + carry / 15);
+      const expectedBet = forecast.bet - forecast.refund;
       score =
         win * (pot + expectedBet + x.pay) +
         (1 - win) * (refund - (risk ? 12 : 0)) -

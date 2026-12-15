@@ -473,9 +473,6 @@ td:last-child {
   #opponent .rack button {
     max-width: 46px;
   }
-  #opponent .rack button:not(.cool) span {
-    display: none;
-  }
   .rack button {
     padding: 2px;
     width: 16.6%;
@@ -553,5 +550,32 @@ td:last-child {
 @media (prefers-reduced-motion: no-preference) {
   .roll .die {
     animation: tumble var(--duration) ease-out;
+  }
+}
+.rack small {
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 12px;
+  color: #b2cfbb;
+}
+.rack .cool small {
+  color: #ffad87;
+}
+.rack .locked small,
+.rack .selected small,
+a {
+  color: var(--gold);
+}
+.rack span {
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  .rack span,
+  #opponent .rack span,
+  .rack small {
+    font-size: clamp(10px, 2.9vw, 12px);
+  }
+  #opponent .rack button {
+    max-width: 54px;
   }
 }

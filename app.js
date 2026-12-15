@@ -1,4 +1,11 @@
-import { defaults, dice, names, price } from "./config.js";
+import {
+  defaults,
+  dice,
+  names,
+  price,
+  original,
+  strategies,
+} from "./config.js";
 import { game, commit, view, next, minimum } from "./engine.js";
 import { choose, observe } from "./ai.js";
 import { die, coin, portrait, pile } from "./art.js";
@@ -23,6 +30,14 @@ let prefs = read("prefs", {
   fast: false,
   r: defaults,
 });
+// Migrate the former official setting, preserving custom durations and statistics.
+if (typeof prefs.r.delay === "number") {
+  prefs.r.delay =
+    prefs.r.delay === 1
+      ? { ...defaults.delay }
+      : Object.fromEntries(dice.map((d) => [d, prefs.r.delay]));
+  save("prefs", prefs);
+}
 let stats = read("stats", {});
 let g, history, model, selected, plan;
 const active = () => ["summon", "raise"].includes(g.phase);
@@ -157,6 +172,13 @@ function side(p, i) {
             : !i && selected.includes(d)
               ? "selected"
               : "";
+        const status = cd
+          ? cd + " left"
+          : locked
+            ? "Locked"
+            : state
+              ? "Picked"
+              : "Ready";
         return (
           '<button class="' +
           state +
@@ -167,11 +189,21 @@ function side(p, i) {
           ' aria-label="D' +
           d +
           " " +
-          state +
+          g.r.cost[d] +
+          " gold, cooldown " +
+          g.r.delay[d] +
+          ", " +
+          status +
           '">' +
           die(d, "D" + d) +
           "<span>" +
-          (cd ? "◷ " + cd : locked ? "Locked" : coin + g.r.cost[d]) +
+          coin +
+          g.r.cost[d] +
+          " · ◷" +
+          g.r.delay[d] +
+          "<small>" +
+          status +
+          "</small>" +
           "</span></button>"
         );
       })
@@ -327,19 +359,27 @@ const selectAI = (k, t, v) =>
   '<select name="' +
   k +
   '">' +
-  names
+  (k === "ai" ? names : [...new Set([...names, ...strategies])])
     .map(
       (n) => "<option " + (v === n ? "selected" : "") + ">" + n + "</option>",
     )
     .join("") +
   "</select></label>";
+function preset(delay) {
+  if (dice.every((d) => delay[d] === defaults.delay[d])) return "1.1";
+  if (dice.every((d) => delay[d] === 1)) return "1.0";
+  return "custom";
+}
 function rulesForm(r) {
   return (
     field("start", "Starting gold", r.start) +
+    '<label>Cooldowns<select id="preset"><option value="1.1">1.1 — Graduated</option><option value="1.0">1.0 — Original</option><option value="custom" disabled>Custom</option></select></label>' +
     "<details><summary>Experimental rules</summary>" +
     dice.map((d) => field("d" + d, "D" + d + " cost", r.cost[d])).join("") +
     field("max", "Dice limit", r.max, 1, 6) +
-    field("delay", "Cooldown rounds", r.delay, 0, 100) +
+    dice
+      .map((d) => field("cd" + d, "D" + d + " cooldown", r.delay[d], 0, 100))
+      .join("") +
     field("mult", "Refund multiplier", r.mult, 0, 100, 0.01) +
     field("extra", "Allow overpayment", r.extra) +
     field("carry", "Carry ties", r.carry) +
@@ -351,6 +391,7 @@ function getRules(f, base) {
   for (const k of Object.keys(r))
     if (f[k]) r[k] = typeof r[k] === "boolean" ? f[k].checked : +f[k].value;
   for (const d of dice) if (f["d" + d]) r.cost[d] = +f["d" + d].value;
+  for (const d of dice) if (f["cd" + d]) r.delay[d] = +f["cd" + d].value;
   validate(r);
   return r;
 }
@@ -407,11 +448,11 @@ function record(h) {
     "</p></details>"
   );
 }
-const rulesText = `<h2>Official rules</h2>
+const rulesText = `<h2>Official rules · 1.1</h2>
 <p>Each side starts with 100 fictional gold. Win by leaving your rival unable to afford any available die next round.</p>
 <h3>1 · Summon in secret</h3><p>Pick one to three different dice. Each costs half its sides. Tap again to deselect before confirming. Commit extra to bluff. Both sides lock choices before contributions are shown.</p>
 <h3>2 · Raise once</h3><p>Add dice up to three total, pay more, or do nothing. Credit pays for additions first. For example, commit 12 for a D4 and add a D20 for zero. Unused credit stays in the pot. Only contributions are public until reveal.</p>
-<h3>3 · Reveal</h3><p>Maximum rolls refund the die cost from the pot first. Highest sum takes the rest. Ties carry the remainder forward. Every used die rests for one round, marked ◷. If neither side can play after settlement, free D20 rolls decide the game, repeating ties without refunds.</p>`;
+<h3>3 · Reveal</h3><p>Maximum rolls refund the die cost from the pot first. Highest sum takes the rest. Ties carry the remainder forward. The ◷ number is the full cooldown. “Left” counts unavailable rounds including the upcoming round at reveal. D4, D6 and D8 are ready every round. D10 rests one round, D12 two and D20 three, even on ties or critical rolls. After round one they return in rounds three, four and five respectively. You lose when you cannot afford any available die next round. If neither side can play after settlement, free D20 rolls decide the game, repeating ties without refunds.</p>`;
 function show(page, r = prefs.r) {
   let body = "";
   if (page === "rules") body = rulesText;
@@ -461,8 +502,25 @@ function show(page, r = prefs.r) {
         show(page);
       }
     };
+  if ($("preset")) {
+    const menu = $("preset"),
+      fields = menu.form.elements;
+    menu.value = preset(r.delay);
+    menu.onchange = () => {
+      const values = menu.value === "1.0" ? original : defaults.delay;
+      for (const d of dice) fields["cd" + d].value = values[d];
+    };
+    for (const d of dice)
+      fields["cd" + d].oninput = () =>
+        (menu.value = preset(
+          Object.fromEntries(
+            dice.map((x) => [x, fields["cd" + x].valueAsNumber]),
+          ),
+        ));
+  }
   if ($("restore"))
     $("restore").onclick = () => {
+      $("preset").value = "1.1";
       const form = dialog.querySelector("form");
       const fields = new DOMParser().parseFromString(
         rulesForm(defaults),
@@ -513,6 +571,7 @@ let worker;
 function simulationForm(r) {
   return (
     "<h2>Simulation</h2><p>Runs independently of your match. Close to stop.</p><form>" +
+    '<p><a href="./balance.csv" download>Download comparison of both presets (CSV)</a></p>' +
     selectAI("one", "Player 1", "Tactical") +
     selectAI("two", "Player 2", "Aggressive") +
     field("count", "Games · 100 / 1,000 / 10,000", 100, 1, 10000) +

@@ -51,7 +51,7 @@ test("all maxima pay standard costs before award", () => {
   assert.equal(h.players[1].gold, 111);
 });
 test("consecutive ties and cooldown expiry", () => {
-  const g = game();
+  const g = game({ ...defaults, delay: original });
   start(g, a([4]));
   end(g);
   next(g);
@@ -73,7 +73,7 @@ test("all in survives until resolution, simultaneous bankruptcy and repeated sud
   assert.equal(g.pot, 4);
 });
 test("eliminated with four gold", () => {
-  const g = game({ ...defaults, start: 13 });
+  const g = game({ ...defaults, delay: original, start: 13 });
   start(g, a([4, 6, 8]), a([20]));
   assert.ok(end(g, [0, 0, 0, 0.8]).players[0].blocked);
   assert.equal(g.winner, 1);
@@ -154,7 +154,11 @@ test("normal bankruptcy and elimination with no emergency die", () => {
   assert.throws(() => next(g));
 });
 test("multi-round cooldowns with custom prices", () => {
-  const g = game({ ...defaults, delay: 2, cost: { ...defaults.cost, 4: 7 } });
+  const g = game({
+    ...defaults,
+    delay: { ...defaults.delay, 4: 2 },
+    cost: { ...defaults.cost, 4: 7 },
+  });
   assert.throws(() => start(g, a([4])));
   start(g, a([4], 7));
   end(g);
@@ -166,4 +170,79 @@ test("multi-round cooldowns with custom prices", () => {
     next(g);
   }
   start(g, a([4], 7));
+});
+import { original, strategies } from "./config.js";
+test("graduated recovery after critical ties and consecutive small hands", () => {
+  const g = game();
+  start(g, a([10, 12, 20]));
+  end(g, Array(6).fill(0.999));
+  for (let round = 2; round <= 5; round++) {
+    next(g);
+    for (const [i, d] of dice.entries()) {
+      const remaining = Math.max(0, [2, 2, 2, 3, 4, 5][i] - round);
+      assert.equal(view(g, 1).other.cd[d], remaining);
+      if (remaining) assert.throws(() => start(g, a([d])));
+      else start(structuredClone(g), a([d]));
+    }
+    start(g, a([4, 6, 8]));
+    end(g);
+  }
+});
+test("both sides cool down after decisive round and two gold survives", () => {
+  const g = game({ ...defaults, start: 12 });
+  start(g, a([20]), a([12]));
+  end(g, [0, 0.6]);
+  assert.equal(g.winner, null);
+  next(g);
+  assert.equal(g.players[1].cd[12], 2);
+  assert.equal(g.players[0].cd[20], 3);
+  start(g, a([4]));
+  assert.throws(() => end(g, [], [a(), a([12])]));
+});
+test("invalid cooldown rejected", () => {
+  for (const v of [-1, 1.2, undefined, 101])
+    assert.throws(() =>
+      game({ ...defaults, delay: { ...defaults.delay, 4: v } }),
+    );
+});
+import { repeating } from "./ai.js";
+test("detect alternating and repeated public hands", () => {
+  assert.equal(repeating(["10-12-20", "4", "10-12-20", "4"]), "10-12-20");
+  assert.equal(repeating(["4", "4"]), "4");
+  assert.equal(repeating(["4", "6", "8"]), undefined);
+});
+test("simulation uses same recovery as play for both presets", () => {
+  for (const delay of [original, defaults.delay]) {
+    const r = { ...defaults, delay, start: 500 };
+    const g = game(r);
+    const uses = Object.fromEntries(dice.map((d) => [d, 0]));
+    for (let i = 0; i < 12; i++) {
+      const hand = choose("Strongest", view(g, 0));
+      for (const d of hand.add) uses[d]++;
+      start(g, hand);
+      end(g);
+      next(g);
+    }
+    const rows = Object.fromEntries(
+      simulate({
+        r,
+        count: 1,
+        ais: ["Strongest", "Strongest"],
+        limit: 12,
+        rng: () => 0,
+      }),
+    );
+    assert.equal(rows.Unfinished, 1);
+    for (const d of dice)
+      assert.equal(
+        rows["P1 Strongest D" + d + " / rounds"],
+        ((100 * uses[d]) / 12).toFixed(2) + "%",
+      );
+    assert.equal(uses[20], delay === original ? 6 : 3);
+  }
+});
+test("all benchmark strategies handle small bankroll and only one available die", () => {
+  const g = game({ ...defaults, start: 2 });
+  for (const strategy of strategies)
+    assert.deepEqual(choose(strategy, view(g, 1)), a([4]));
 });

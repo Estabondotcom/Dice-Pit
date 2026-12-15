@@ -1,4 +1,4 @@
-# Dice Pit
+# Dice Pit 1.1
 
 A two-player tavern dice game against a local computer opponent. All gold is fictional. No build, dependencies, accounts or application server are needed for players.
 
@@ -15,13 +15,42 @@ For local development run `python3 -m http.server 8000` in this folder and open 
 
 Start with 100 gold. Tap one to three different dice and confirm. Costs for D4, D6, D8, D10, D12 and D20 are 2, 3, 4, 5, 6 and 10. Commit more to disguise a small hand. After seeing both contributions, add dice, gold, both or neither once. A D4 backed by 12 gold leaves 10 credit for a D20. Locked dice stay in play. Unused credit stays in the pot.
 
-Highest sum collects the pot after all maximum rolls refund their standard costs. Ties carry the rest. Used dice miss one round. After settlement, anyone unable to afford an available die is out. Simultaneous elimination triggers repeated free D20 pairs until one wins the game. History includes every completed round of this match. Refresh starts a fresh match. Settings and lifetime results by opponent (including experimental games) stay in local storage when available.
+Highest sum collects the pot after all maximum rolls refund their standard costs. Ties carry the rest. After settlement, anyone unable to afford a die available next round is out. Under 1.1 the D4 is always ready between rounds, so a balance below 2 gold loses.
+
+| Die | Gold | Complete rounds off | Next use after round 1 |
+|---|---:|---:|---:|
+| D4 | 2 | 0 | 2 |
+| D6 | 3 | 0 | 2 |
+| D8 | 4 | 0 | 2 |
+| D10 | 5 | 1 | 3 |
+| D12 | 6 | 2 | 4 |
+| D20 | 10 | 3 | 5 |
+
+Both racks show the price and full cooldown (◷). The countdown includes the current unplayable round, or the next round at reveal. Wins, losses, critical refunds and ties all start the same cooldown. Unused dice only tick down existing timers. Simultaneous elimination triggers repeated free D20 pairs until one wins the game. History includes every completed round of this match. Refresh starts a fresh match. Settings and lifetime results by opponent (including experimental games) stay in local storage when available.
 
 ## Playtesting
 
-Open Settings → Playtesting, expand Experimental rules and start a new game. Restore default rules resets the form. Starting gold is configurable independently. Refunds round down per die. If claims exceed the pot each claim receives floor(claim × pot / total claims). Remaining coins follow ordinary settlement. Disabling carry uses free D20 pairs to break pot ties. With long cooldowns even wealthy players can run out of playable dice.
+Open Settings → Playtesting or Simulate. Pick 1.0 Original (one round for every die) or 1.1 Graduated (default). Presets change only cooldowns. Expand Experimental rules to edit individual timers from 0 to 100 rounds. Apply playtesting changes by starting a new game. Existing standard saves migrate to 1.1 while custom universal delays other than one are copied to each die. Statistics are retained. Restore default rules resets the form. Starting gold is configurable independently. Refunds round down per die. If claims exceed the pot each claim receives floor(claim × pot / total claims). Remaining coins follow ordinary settlement. Disabling carry uses free D20 pairs to break pot ties. With long cooldowns even wealthy players can run out of playable dice.
 
 Simulate runs a separate worker using the same engine. Select both seats, a batch size up to 10,000, round limit and rules. Closing the dialog stops the worker. Export CSV after completion. Win rates and lengths exclude unfinished games. Round metrics include all played rounds, even in unfinished games. Dice usage is the proportion of rounds in which that seat used the die. Overpayment measures final unused credit. Cooldown eliminations count players who could afford a die if all were ready.
+
+## Strategy comparison
+
+Run `node balance.js > balance.csv` to reproduce the [matchup report](balance.csv). The same simulation module powers the browser worker and this seeded run. Each pair plays 100 games per preset with 100 starting gold and a 500-round cap. The two rows per pair show opposite perspectives on the same games. Results below pool finished games against the other six strategies. Lengths are mean rounds per finished game.
+
+| Strategy | 1.0 wins | 1.1 wins | 1.0 length | 1.1 length |
+|---|---:|---:|---:|---:|
+| Strongest | 55.3% | 71.5% | 59.1 | 53.9 |
+| Small trio | 31.1% | 1.7% | 94.0 | 66.9 |
+| Sacrifice | 49.5% | 46.9% | 45.3 | 136.1 |
+| Save trio | 58.8% | 47.6% | 51.1 | 66.5 |
+| Stagger | 12.0% | 51.6% | 44.1 | 65.1 |
+| Tactical | 68.5% | 62.3% | 47.0 | 70.6 |
+| Adaptive | 74.8% | 67.1% | 55.3 | 78.0 |
+
+Strongest maximizes expected roll among affordable legal hands. Small trio uses D4/D6/D8, falling back to the strongest legal hand when none are playable. Sacrifice uses the cheapest single die while D20 rests and otherwise plays Strongest. Save trio waits for all three large dice together, filling other rounds with small dice or the cheapest legal fallback. Stagger uses at most one large die per round. These five commit up front and pass the raise. Tactical and Adaptive use both stages, estimating expected gold and discounted future availability for both sides. They look for repeated sequences in the last 16 revealed hands. Adaptive puts more weight on a repeating pattern.
+
+Of 2,100 games per preset, 1 went unfinished under 1.0 and 39 under 1.1. The CSV reports die usage by seat as a percentage of all rounds, including unfinished games. Strongest led the 1.1 sample but won only 46 of 100 against Adaptive and 49 against Tactical. Sacrifice games often ran long. Small trio can now keep playing low dice indefinitely, losing the forced high-die fallback it used in 1.0. Differences of a few wins per matchup are inconclusive at this sample size.
 
 ## Code and assumptions
 
