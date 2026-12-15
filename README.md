@@ -17,6 +17,10 @@ Start with 100 gold. Tap one to three different dice and confirm. Costs for D4, 
 
 Highest sum collects the pot after all maximum rolls refund their standard costs. Ties carry the rest. After settlement, anyone unable to afford a die available next round is out. Under 1.1 the D4 is always ready between rounds, so a balance below 2 gold loses.
 
+### Version 1.1 cooldowns
+
+D4, D6 and D8 can be summoned every round, once each per round. A D20 summoned in round 1 sits out rounds 2, 3 and 4 and returns in round 5.
+
 | Die | Gold | Complete rounds off | Next use after round 1 |
 |---|---:|---:|---:|
 | D4 | 2 | 0 | 2 |

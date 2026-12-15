@@ -449,14 +449,34 @@ function record(h) {
     "</p></details>"
   );
 }
+function cooldownTable(rules) {
+  const rows = dice.map((d) => {
+    const rounds = rules.delay[d];
+    const wait = rounds === 0 ? "None" : rounds + (rounds === 1 ? " round" : " rounds");
+    return `<tr><th scope="row">D${d}</th><td>${rules.cost[d]}g</td><td>${wait}</td><td>Round ${2 + rounds}</td></tr>`;
+  });
+  return `<table class="cooldowns"><caption>If summoned in round 1</caption>
+    <thead><tr><th>Die</th><th>Cost</th><th>Cooldown</th><th>Ready</th></tr></thead>
+    <tbody>${rows.join("")}</tbody></table>`;
+}
 const rulesText = `<h2>Official rules · 1.1</h2>
 <p>Each side starts with 100 fictional gold. Win by leaving your rival unable to afford any available die next round.</p>
 <h3>1 · Summon in secret</h3><p>Pick one to three different dice. Each costs half its sides. Tap again to deselect before confirming. Commit extra to bluff. Both sides lock choices before contributions are shown.</p>
 <h3>2 · Raise once</h3><p>Add dice up to three total, pay more, or do nothing. Credit pays for additions first. For example, commit 12 for a D4 and add a D20 for zero. Unused credit stays in the pot. Only contributions are public until reveal.</p>
-<h3>3 · Reveal</h3><p>Maximum rolls refund the die cost from the pot first. Highest sum takes the rest. Ties carry the remainder forward. The ◷ number is the full cooldown. “Left” counts unavailable rounds including the upcoming round at reveal. D4, D6 and D8 are ready every round. D10 rests one round, D12 two and D20 three, even on ties or critical rolls. After round one they return in rounds three, four and five respectively. You lose when you cannot afford any available die next round. If neither side can play after settlement, free D20 rolls decide the game, repeating ties without refunds.</p>`;
+<h3>3 · Reveal</h3><p>Maximum rolls refund the die cost from the pot first. Highest sum takes the rest. Ties carry the remainder forward.</p>
+<h3>4 · Dice cooldowns</h3>
+<p>Each summoned die sits out the number of full rounds shown beside ◷. You can use D4, D6 and D8 every round, once each per round.</p>
+${cooldownTable(defaults)}
+<p>For example, summon a D20 in round 1 and it sits out rounds 2, 3 and 4. It returns in round 5.</p>
+<p>Both racks show how many rounds are left. At reveal, the count starts with the next round. Wins, losses, ties and critical refunds all follow the same schedule. Unused dice never start a new cooldown.</p>
+<h3>5 · Elimination</h3>
+<p>After payouts, you lose if you cannot afford any die available next round. The D4 is always ready next round, so 2 gold keeps you in the game. If neither side can play, free D20 rolls decide the game, repeating ties without refunds.</p>`;
 function show(page, r = prefs.r) {
   let body = "";
-  if (page === "rules") body = rulesText;
+  if (page === "rules") {
+    const custom = dice.some((d) => r.delay[d] !== defaults.delay[d] || r.cost[d] !== defaults.cost[d]);
+    body = (custom ? "<h3>Current match · Custom dice</h3>" + cooldownTable(r) : "") + rulesText;
+  }
   if (page === "history")
     body =
       "<h2>History</h2>" +

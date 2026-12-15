@@ -579,3 +579,15 @@ a {
     max-width: 54px;
   }
 }
+.cooldowns caption {
+  padding-bottom: 6px;
+  color: var(--gold);
+}
+.cooldowns th, .cooldowns td {
+  padding: 4px 0;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+.cooldowns td:last-child, .cooldowns th:last-child {
+  text-align: right;
+}
