@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Dice Pit</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <nav>
+        <button data-open="rules">Rules</button
+        ><button data-open="history">History</button>
+      </nav>
+      <h1>Dice Pit</h1>
+      <nav>
+        <button data-open="simulation">Simulate</button
+        ><button id="mute" aria-label="Toggle sound"></button
+        ><button data-open="settings" aria-label="Settings">⚙︎</button>
+      </nav>
+    </header>
+    <main>
+      <div id="phase"></div>
+      <article>
+        <section id="opponent"></section>
+        <div id="arena"></div>
+        <section id="human"></section>
+        <footer>
+          <div id="info"></div>
+          <label id="payment"
+            >Commit gold
+            <span
+              ><button id="minus" aria-label="Decrease">−</button
+              ><input
+                id="pay"
+                type="number"
+                min="0"
+                inputmode="numeric"
+                aria-label="Gold"
+              /><button id="plus" aria-label="Increase">+</button></span
+            ></label
+          >
+          <button id="action"></button>
+        </footer>
+        <div id="hint" role="status"></div>
+      </article>
+      <div id="last"></div>
+    </main>
+    <dialog>
+      <button id="close" aria-label="Close">×</button>
+      <div id="panel"></div>
+    </dialog>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

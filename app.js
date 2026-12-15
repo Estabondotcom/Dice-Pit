@@ -1,0 +1,612 @@
+import { defaults, dice, names, price } from "./config.js";
+import { game, commit, view, next, minimum } from "./engine.js";
+import { choose, observe } from "./ai.js";
+import { die, coin, portrait, pile } from "./art.js";
+const $ = (id) => document.getElementById(id);
+const html = (id, s) => ($(id).innerHTML = s);
+function read(key, fallback) {
+  try {
+    return JSON.parse(localStorage.getItem("pit-" + key)) ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+function save(key, v) {
+  try {
+    localStorage.setItem("pit-" + key, JSON.stringify(v));
+  } catch {}
+}
+let prefs = read("prefs", {
+  ai: "Tactical",
+  sound: false,
+  speed: 1,
+  fast: false,
+  r: defaults,
+});
+let stats = read("stats", {});
+let g, history, model, selected, plan;
+const active = () => ["summon", "raise"].includes(g.phase);
+const me = () => g.players[0];
+const min = () => minimum(g.r, me(), selected);
+const last = () => history.at(-1);
+function reset() {
+  g = game(prefs.r);
+  history = [];
+  model = {};
+  prepare();
+}
+function prepare() {
+  selected = [];
+  $("pay").value = 0;
+  if (active()) plan = choose(prefs.ai, view(g, 1), model);
+  render();
+}
+function select(d) {
+  const old = min(),
+    p = me();
+  if (selected.includes(d)) selected = selected.filter((x) => x !== d);
+  else {
+    if (selected.length + p.dice.length >= g.r.max)
+      return hint(
+        "Maximum " + g.r.max + " dice. Deselect an unlocked die first.",
+      );
+    if (g.r.cost[d] + price(g.r, selected) > p.gold + p.credit)
+      return hint("Not enough gold or credit.");
+    selected.push(d);
+  }
+  if (!g.r.extra || +$("pay").value <= old || +$("pay").value < min())
+    $("pay").value = min();
+  sound("pick");
+  render();
+}
+function hint(s) {
+  $("hint").textContent = s;
+}
+function update() {
+  const p = me(),
+    pay = $("pay").valueAsNumber;
+  html(
+    "info",
+    "<div>Dice cost <b>" +
+      price(g.r, [...p.dice, ...selected]) +
+      "</b></div><div>Credit <b>" +
+      Math.max(0, (pay || 0) + p.credit - price(g.r, selected)) +
+      "</b></div>",
+  );
+  $("minus").disabled = pay <= min() || !g.r.extra;
+  $("plus").disabled = pay >= p.gold || !g.r.extra;
+  $("pay").readOnly = !g.r.extra;
+  hint(
+    g.phase === "raise"
+      ? "Locked dice stay in play. Confirm with zero gold to pass or use credit."
+      : g.r.extra
+        ? "Commit extra gold to bluff or spend it as credit during the raise."
+        : "Commit the exact cost of your dice.",
+  );
+  if (!Number.isInteger(pay) || pay < min() || pay > p.gold)
+    hint("Enter whole gold between " + min() + " and " + p.gold + ".");
+}
+$("pay").oninput = update;
+for (const [id, n] of [
+  ["minus", -1],
+  ["plus", 1],
+])
+  $(id).onclick = () => {
+    $("pay").value = Math.min(
+      me().gold,
+      Math.max(min(), Number($("pay").value) + n),
+    );
+    update();
+  };
+$("action").onclick = (e) => {
+  if (e.detail > 1) return;
+  try {
+    if (g.phase === "over") return reset();
+    if (g.phase === "result") next(g);
+    else {
+      const h = commit(g, g.phase, [
+        { add: selected, pay: $("pay").valueAsNumber },
+        plan,
+      ]);
+      if (h) {
+        history.push(h);
+        observe(model, h.players[0], g.r);
+        sound("roll");
+        if (g.winner !== null) {
+          const s = (stats[prefs.ai] ??= { games: 0, wins: 0, rounds: 0 });
+          s.games++;
+          s.wins += Number(g.winner === 0);
+          s.rounds += g.round;
+          save("stats", stats);
+        }
+        if (h.players.some((p) => p.refund)) sound("crit", 0.2);
+        if (g.winner === 1) sound("loss", 0.4);
+        else if (h.winner === 0 || g.winner === 0) sound("win", 0.4);
+      } else sound("pick");
+    }
+    prepare();
+  } catch (e) {
+    hint(e.message);
+  }
+};
+function side(p, i) {
+  const label = i ? prefs.ai : "You";
+  return (
+    '<div class="identity">' +
+    portrait(i) +
+    "<div><small>" +
+    (i ? "Opponent" : "Player") +
+    "</small><strong>" +
+    label +
+    "</strong></div></div>" +
+    '<div class="bank">' +
+    coin +
+    p.gold +
+    "<small>In pot · " +
+    (p.initial + p.raise) +
+    "</small></div>" +
+    '<div class="rack">' +
+    dice
+      .map((d) => {
+        const locked = p.dice.includes(d) && active() && !i;
+        const cd = p.cd[d];
+        const state = cd
+          ? "cool"
+          : locked
+            ? "locked"
+            : !i && selected.includes(d)
+              ? "selected"
+              : "";
+        return (
+          '<button class="' +
+          state +
+          '" data-d="' +
+          d +
+          '" ' +
+          (i || locked || cd || !active() ? "disabled" : "") +
+          ' aria-label="D' +
+          d +
+          " " +
+          state +
+          '">' +
+          die(d, "D" + d) +
+          "<span>" +
+          (cd ? "◷ " + cd : locked ? "Locked" : coin + g.r.cost[d]) +
+          "</span></button>"
+        );
+      })
+      .join("") +
+    "</div>"
+  );
+}
+const who = (i) => (i === 0 ? "You" : prefs.ai);
+const outcome = (h) =>
+  h.winner === null
+    ? "Tie · " + h.carry + " carried"
+    : who(h.winner) + (h.winner ? " wins " : " win ") + h.award + " gold";
+const duels = (h) =>
+  [h.runoff, h.sudden]
+    .map((a, i) =>
+      a.length
+        ? " · " +
+          (i ? "Sudden death" : "Pot playoff") +
+          " " +
+          a.map((x) => x.join(" vs ")).join(", ")
+        : "",
+    )
+    .join("");
+function render() {
+  const playing = active(),
+    h = last();
+  html(
+    "phase",
+    "Round " +
+      g.round +
+      " <em>◆</em> " +
+      {
+        summon: "Initial summon",
+        raise: "Raise",
+        result: "Reveal",
+        over: "Game over",
+      }[g.phase] +
+      (experimental() ? " · Experimental" : ""),
+  );
+  html("opponent", side(g.players[1], 1));
+  html("human", side(me(), 0));
+  $("human")
+    .querySelectorAll("[data-d]")
+    .forEach((b) => (b.onclick = () => select(+b.dataset.d)));
+  html(
+    "arena",
+    playing
+      ? '<div class="pot">' +
+          pile +
+          "<div><small>Shared pot</small>" +
+          g.pot +
+          ' <i>gold</i></div></div><div class="prompt">' +
+          (g.phase === "summon"
+            ? "Select " +
+              (g.r.max === 1 ? "one die" : "1–" + g.r.max + " dice") +
+              " to summon"
+            : "Raise or hold") +
+          "</div>"
+      : '<div class="rolls">' +
+          [1, 0]
+            .map((i) => {
+              const p = h.players[i];
+              return (
+                "<div>" +
+                who(i) +
+                p.dice
+                  .map(
+                    (d, j) =>
+                      '<div class="roll ' +
+                      (p.rolls[j] === d ? "crit" : "") +
+                      '">' +
+                      die(d, p.rolls[j]) +
+                      "D" +
+                      d +
+                      (p.refunds[j] ? " +" + p.refunds[j] : "") +
+                      "</div>",
+                  )
+                  .join("") +
+                "<strong>= " +
+                p.total +
+                "</strong></div>"
+              );
+            })
+            .join("") +
+          "</div><div>Pot " +
+          h.gross +
+          " · " +
+          outcome(h) +
+          duels(h) +
+          "</div>",
+  );
+  $("payment").hidden = $("info").hidden = !playing;
+  $("action").textContent = {
+    summon: "Summon dice",
+    raise: "Confirm raise",
+    result: "Next round",
+    over: "New game",
+  }[g.phase];
+  if (playing) update();
+  else
+    hint(
+      g.winner === null
+        ? "Cooldowns shown for next round. Pot remaining · " + g.pot
+        : (g.winner ? "Defeat" : "Victory") +
+            " · " +
+            g.players
+              .map((p, i) =>
+                p.out
+                  ? who(i) + " eliminated" + (p.blocked ? " by cooldown" : "")
+                  : "",
+              )
+              .filter(Boolean)
+              .join(" · "),
+    );
+  html(
+    "last",
+    h
+      ? '<button data-open="history">Round ' +
+          h.round +
+          " · " +
+          h.players.map((p) => p.total).join(" vs ") +
+          " · " +
+          outcome(h) +
+          " ›</button>"
+      : "",
+  );
+}
+import { validate } from "./config.js";
+const dialog = document.querySelector("dialog");
+const experimental = (r = prefs.r) =>
+  JSON.stringify({ ...r, start: 100 }) !== JSON.stringify(defaults);
+const field = (key, title, value, min = 1, max = 1000000, step = 1) =>
+  "<label>" +
+  title +
+  '<input name="' +
+  key +
+  '" ' +
+  (typeof value === "boolean"
+    ? 'type="checkbox" ' + (value ? "checked" : "")
+    : 'type="number" required min="' +
+      min +
+      '" max="' +
+      max +
+      '" step="' +
+      step +
+      '" value="' +
+      value +
+      '"') +
+  "></label>";
+const selectAI = (k, t, v) =>
+  "<label>" +
+  t +
+  '<select name="' +
+  k +
+  '">' +
+  names
+    .map(
+      (n) => "<option " + (v === n ? "selected" : "") + ">" + n + "</option>",
+    )
+    .join("") +
+  "</select></label>";
+function rulesForm(r) {
+  return (
+    field("start", "Starting gold", r.start) +
+    "<details><summary>Experimental rules</summary>" +
+    dice.map((d) => field("d" + d, "D" + d + " cost", r.cost[d])).join("") +
+    field("max", "Dice limit", r.max, 1, 6) +
+    field("delay", "Cooldown rounds", r.delay, 0, 100) +
+    field("mult", "Refund multiplier", r.mult, 0, 100, 0.01) +
+    field("extra", "Allow overpayment", r.extra) +
+    field("carry", "Carry ties", r.carry) +
+    '<p>Fractional refunds round down. If claims exceed the pot, each gets a proportional share rounded down. With carry off, a free D20 playoff awards tied pots.</p></details><button type="button" id="restore">Restore default rules</button>'
+  );
+}
+function getRules(f, base) {
+  const r = structuredClone(base);
+  for (const k of Object.keys(r))
+    if (f[k]) r[k] = typeof r[k] === "boolean" ? f[k].checked : +f[k].value;
+  for (const d of dice) if (f["d" + d]) r.cost[d] = +f["d" + d].value;
+  validate(r);
+  return r;
+}
+function record(h) {
+  return (
+    "<details><summary>Round " +
+    h.round +
+    " · " +
+    outcome(h) +
+    "</summary><p>Pot before refunds " +
+    h.gross +
+    duels(h) +
+    "</p>" +
+    h.players
+      .map(
+        (p, i) =>
+          "<p><b>" +
+          who(i) +
+          " · " +
+          p.total +
+          " rolled</b><br>" +
+          p.dice
+            .map(
+              (d, j) =>
+                "D" +
+                d +
+                " → " +
+                p.rolls[j] +
+                (p.rolls[j] === d ? " ★ +" + p.refunds[j] : ""),
+            )
+            .join(" · ") +
+          "<br>Initial " +
+          p.initial +
+          " · Raise " +
+          p.raise +
+          " · Unused " +
+          p.credit +
+          "<br>Refund " +
+          p.refund +
+          " · Balance " +
+          p.gold +
+          "<br>Cooldown " +
+          (dice
+            .filter((d) => p.cd[d])
+            .map((d) => "D" + d + " (" + p.cd[d] + ")")
+            .join(", ") || "none") +
+          (p.out ? " · Eliminated" : "") +
+          "</p>",
+      )
+      .join("") +
+    "<p>Carryover " +
+    h.carry +
+    (h.gameWinner !== null ? " · Game won by " + who(h.gameWinner) : "") +
+    "</p></details>"
+  );
+}
+const rulesText = `<h2>Official rules</h2>
+<p>Each side starts with 100 fictional gold. Win by leaving your rival unable to afford any available die next round.</p>
+<h3>1 · Summon in secret</h3><p>Pick one to three different dice. Each costs half its sides. Tap again to deselect before confirming. Commit extra to bluff. Both sides lock choices before contributions are shown.</p>
+<h3>2 · Raise once</h3><p>Add dice up to three total, pay more, or do nothing. Credit pays for additions first. For example, commit 12 for a D4 and add a D20 for zero. Unused credit stays in the pot. Only contributions are public until reveal.</p>
+<h3>3 · Reveal</h3><p>Maximum rolls refund the die cost from the pot first. Highest sum takes the rest. Ties carry the remainder forward. Every used die rests for one round, marked ◷. If neither side can play after settlement, free D20 rolls decide the game, repeating ties without refunds.</p>`;
+function show(page, r = prefs.r) {
+  let body = "";
+  if (page === "rules") body = rulesText;
+  if (page === "history")
+    body =
+      "<h2>History</h2>" +
+      ([...history].reverse().map(record).join("") ||
+        "<p>No completed rounds yet.</p>");
+  if (page === "settings")
+    body =
+      "<h2>Settings</h2><form>" +
+      selectAI("ai", "Opponent", prefs.ai) +
+      field("start", "Starting gold", prefs.r.start) +
+      field("speed", "Animation speed ×", prefs.speed, 0.25, 4, 0.25) +
+      field("sound", "Sound", prefs.sound) +
+      field("fast", "Fast play", prefs.fast) +
+      '<p>Changing gold or opponent starts a new game.</p><button type="submit">Save settings</button><button name="fresh">New game</button></form><button data-open="playtest">Playtesting</button><button data-open="rules">Rules</button><h3>Lifetime statistics</h3>' +
+      names
+        .map((n) =>
+          stats[n]
+            ? "<p>" +
+              n +
+              " · " +
+              stats[n].wins +
+              " wins / " +
+              stats[n].games +
+              " games · " +
+              stats[n].rounds +
+              " rounds</p>"
+            : "",
+        )
+        .join("") +
+      '<button id="clear">Reset statistics</button>';
+  if (page === "playtest")
+    body =
+      "<h2>Playtesting</h2><p>Experimental changes start a new game.</p><form>" +
+      rulesForm(r) +
+      '<button type="submit">Start new game</button></form>';
+  if (page === "simulation") body = simulationForm(r);
+  html("panel", body + '<p role="alert" id="error"></p>');
+  if (!dialog.open) dialog.showModal();
+  if ($("clear"))
+    $("clear").onclick = () => {
+      if (confirm("Erase lifetime statistics?")) {
+        stats = {};
+        save("stats", stats);
+        show(page);
+      }
+    };
+  if ($("restore"))
+    $("restore").onclick = () => {
+      const form = dialog.querySelector("form");
+      const fields = new DOMParser().parseFromString(
+        rulesForm(defaults),
+        "text/html",
+      );
+      for (const x of fields.querySelectorAll("input")) {
+        const y = form.elements[x.name];
+        y.value = x.value;
+        y.checked = x.checked;
+      }
+    };
+  const form = dialog.querySelector("form");
+  if (form)
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      try {
+        const f = form.elements,
+          rules = getRules(f, prefs.r);
+        if (page === "simulation") return runSim(f, rules);
+        const restart =
+          page === "playtest" ||
+          e.submitter?.name === "fresh" ||
+          rules.start !== prefs.r.start ||
+          f.ai.value !== prefs.ai;
+        prefs.r = rules;
+        if (page === "settings")
+          Object.assign(prefs, {
+            ai: f.ai.value,
+            speed: +f.speed.value,
+            sound: f.sound.checked,
+            fast: f.fast.checked,
+          });
+        save("prefs", prefs);
+        effects();
+        if (restart) reset();
+        dialog.close();
+      } catch (err) {
+        $("error").textContent = err.message;
+      }
+    };
+}
+$("close").onclick = () => dialog.close();
+document.addEventListener("click", (e) => {
+  const page = e.target.closest("[data-open]")?.dataset.open;
+  if (page) show(page);
+});
+let worker;
+function simulationForm(r) {
+  return (
+    "<h2>Simulation</h2><p>Runs independently of your match. Close to stop.</p><form>" +
+    selectAI("one", "Player 1", "Tactical") +
+    selectAI("two", "Player 2", "Aggressive") +
+    field("count", "Games · 100 / 1,000 / 10,000", 100, 1, 10000) +
+    field("limit", "Round limit", 500, 1, 10000) +
+    rulesForm(r) +
+    '<button type="submit">Run batch</button></form><div id="results"></div>'
+  );
+}
+dialog.onclose = () => worker?.terminate();
+function runSim(f, r) {
+  worker?.terminate();
+  worker = new Worker(new URL("./worker.js", import.meta.url), {
+    type: "module",
+  });
+  const count = +f.count.value;
+  html("results", "Running…");
+  worker.onmessage = ({ data: { rows, done } }) => {
+    if (!rows) return html("results", done + " / " + count);
+    html(
+      "results",
+      '<button id="csv">Export CSV</button><table>' +
+        rows
+          .map(([k, v]) => "<tr><td>" + k + "</td><td>" + v + "</td></tr>")
+          .join("") +
+        "</table>",
+    );
+    $("csv").onclick = () => {
+      const a = document.createElement("a");
+      a.download = "dice-pit.csv";
+      a.href = URL.createObjectURL(
+        new Blob(
+          [["Metric,Value", ...rows.map((x) => x.join(","))].join("\r\n")],
+          { type: "text/csv" },
+        ),
+      );
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    };
+  };
+  worker.onerror = (e) =>
+    ($("results").textContent = e.message || "Worker failed to load.");
+  worker.postMessage({
+    r,
+    count,
+    limit: +f.limit.value,
+    ais: [f.one.value, f.two.value],
+  });
+}
+let audio;
+function sound(type, delay = 0) {
+  if (!prefs.sound) return;
+  try {
+    audio ??= new (window.AudioContext || window.webkitAudioContext)();
+    audio.resume();
+    const notes = {
+      pick: [440, 660],
+      roll: [160, 90, 130, 80],
+      crit: [990, 1320],
+      win: [392, 494, 587, 784],
+      loss: [294, 220, 147],
+    };
+    notes[type].forEach((freq, i) => {
+      const o = audio.createOscillator(),
+        gain = audio.createGain(),
+        t = audio.currentTime + delay + i * 0.075;
+      o.type = "triangle";
+      o.frequency.value = freq;
+      gain.gain.setValueAtTime(0.11, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.17);
+      o.connect(gain).connect(audio.destination);
+      o.start(t);
+      o.stop(t + 0.18);
+    });
+  } catch {}
+}
+function effects() {
+  document.body.style.setProperty(
+    "--duration",
+    prefs.fast ? "0s" : 0.5 / prefs.speed + "s",
+  );
+  html(
+    "mute",
+    '<svg width="20" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 9h4l6-5v16l-6-5H2Z"/><path d="' +
+      (prefs.sound
+        ? "M16 7Q21 12 16 17M19 4Q26 12 19 20"
+        : "M16 9l6 6m0-6-6 6") +
+      '"/></svg>',
+  );
+}
+$("mute").onclick = () => {
+  prefs.sound = !prefs.sound;
+  save("prefs", prefs);
+  effects();
+  sound("pick");
+};
+effects();
+reset();
