@@ -246,3 +246,15 @@ test("all benchmark strategies handle small bankroll and only one available die"
   for (const strategy of strategies)
     assert.deepEqual(choose(strategy, view(g, 1)), a([4]));
 });
+test("net gold matches balance changes after raises, refunds and carryover", () => {
+  const g = game();
+  start(g, a([4]));
+  const tie = end(g);
+  assert.deepEqual(tie.players.map(p => p.net), [-2, -2]);
+  next(g);
+  start(g, a([6], 5), a([4], 7));
+  const result = end(g, [.99, .99], [a([], 3), a([], 1)]);
+  assert.equal(result.award, 15);
+  assert.deepEqual(result.players.map(p => p.net), [10, -6]);
+  for (const p of result.players) assert.equal(p.net, p.gold - 98);
+});

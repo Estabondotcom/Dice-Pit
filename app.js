@@ -212,10 +212,11 @@ function side(p, i) {
   );
 }
 const who = (i) => (i === 0 ? "You" : prefs.ai);
+const netGold = (p) => (p.net > 0 ? "+" : "") + p.net + " gold net";
 const outcome = (h) =>
   h.winner === null
     ? "Tie · " + h.carry + " carried"
-    : who(h.winner) + (h.winner ? " wins " : " win ") + h.award + " gold";
+    : who(h.winner) + (h.winner ? " wins · " : " win · ") + netGold(h.players[h.winner]);
 const duels = (h) =>
   [h.runoff, h.sudden]
     .map((a, i) =>
@@ -288,9 +289,7 @@ function render() {
               );
             })
             .join("") +
-          "</div><div>Pot " +
-          h.gross +
-          " · " +
+          "</div><div>" +
           outcome(h) +
           duels(h) +
           "</div>",
@@ -431,6 +430,8 @@ function record(h) {
           p.credit +
           "<br>Refund " +
           p.refund +
+          " · " +
+          netGold(p) +
           " · Balance " +
           p.gold +
           "<br>Cooldown " +

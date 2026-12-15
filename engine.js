@@ -107,6 +107,7 @@ function settle(g, rng) {
     g.pot = 0;
   }
   for (const p of players) {
+    p.net = (p === players[winner] ? award : 0) + p.refund - p.initial - p.raise;
     for (const d of dice)
       p.cd[d] = p.dice.includes(d)
         ? r.delay[d]
