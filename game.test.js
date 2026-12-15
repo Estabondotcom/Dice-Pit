@@ -28,7 +28,7 @@ test("costs and illegal choices are atomic", () => {
 test("bluff, hidden credit, locked selection and single settlement", () => {
   const g = game();
   start(g, a([4], 12), a([20, 4]));
-  assert.deepEqual(view(g, 1).other, { gold: 88, initial: 12, cd: {} });
+  assert.deepEqual(view(g, 1).other, { gold: defaults.start - 12, initial: 12, cd: {} });
   assert.equal(g.players[0].credit, 10);
   for (const x of [a([4]), a([], -1), a([6, 8, 10])])
     assert.throws(() => end(g, [], [x, a()]));
@@ -36,7 +36,7 @@ test("bluff, hidden credit, locked selection and single settlement", () => {
   assert.deepEqual(h.players[0].dice, [4, 20]);
   assert.equal(h.players[1].credit, 4);
   assert.equal(h.winner, 0);
-  assert.equal(h.players[0].gold, 116);
+  assert.equal(h.players[0].gold, defaults.start + 16);
   assert.throws(() => end(g));
 });
 test("all maxima pay standard costs before award", () => {
@@ -48,7 +48,7 @@ test("all maxima pay standard costs before award", () => {
     [9, 21],
   );
   assert.equal(h.award, 11);
-  assert.equal(h.players[1].gold, 111);
+  assert.equal(h.players[1].gold, defaults.start + 11);
 });
 test("consecutive ties and cooldown expiry", () => {
   const g = game({ ...defaults, delay: original });
@@ -84,7 +84,7 @@ test("experimental pot cap and free runoff", () => {
   start(g, a([4]));
   const h = end(g, [0.99, 0.99, 0, 0.9]);
   assert.equal(h.winner, 1);
-  assert.equal(h.players[0].gold, 100);
+  assert.equal(h.players[0].gold, defaults.start);
 });
 import { choose, observe } from "./ai.js";
 import { names } from "./config.js";
@@ -115,7 +115,7 @@ test("all AI pairings conserve gold and obey validation", () => {
             [n, b].map((x, i) => choose(x, view(g, i), models[i], rng)),
             rng,
           );
-          assert.equal(g.pot + g.players[0].gold + g.players[1].gold, 200);
+          assert.equal(g.pot + g.players[0].gold + g.players[1].gold, 2 * defaults.start);
         }
         models.forEach((m, i) => observe(m, g.players[1 - i], g.r));
         if (g.winner !== null) break;
@@ -256,5 +256,9 @@ test("net gold matches balance changes after raises, refunds and carryover", () 
   const result = end(g, [.99, .99], [a([], 3), a([], 1)]);
   assert.equal(result.award, 15);
   assert.deepEqual(result.players.map(p => p.net), [10, -6]);
-  for (const p of result.players) assert.equal(p.net, p.gold - 98);
+  for (const p of result.players) assert.equal(p.net, p.gold - (defaults.start - 2));
+});
+test("new games start with 50 gold each and allow custom balances", () => {
+  assert.deepEqual(game().players.map((p) => p.gold), [50, 50]);
+  assert.deepEqual(game({ ...defaults, start: 100 }).players.map((p) => p.gold), [100, 100]);
 });

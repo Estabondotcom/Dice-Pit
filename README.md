@@ -13,7 +13,7 @@ For local development run `python3 -m http.server 8000` in this folder and open 
 
 ## Play
 
-Start with 100 gold. Tap one to three different dice and confirm. Costs for D4, D6, D8, D10, D12 and D20 are 2, 3, 4, 5, 6 and 10. Commit more to disguise a small hand. After seeing both contributions, add dice, gold, both or neither once. A D4 backed by 12 gold leaves 10 credit for a D20. Locked dice stay in play. Unused credit stays in the pot.
+Start with 50 gold per player. Tap one to three different dice and confirm. Costs for D4, D6, D8, D10, D12 and D20 are 2, 3, 4, 5, 6 and 10. Commit more to disguise a small hand. After seeing both contributions, add dice, gold, both or neither once. A D4 backed by 12 gold leaves 10 credit for a D20. Locked dice stay in play. Unused credit stays in the pot.
 
 Highest sum collects the pot after all maximum rolls refund their standard costs. Ties carry the rest. After settlement, anyone unable to afford a die available next round is out. Under 1.1 the D4 is always ready between rounds, so a balance below 2 gold loses.
 
@@ -38,7 +38,7 @@ Open Settings → Playtesting or Simulate. Pick 1.0 Original (one round for ever
 
 Simulate runs a separate worker using the same engine. Select both seats, a batch size up to 10,000, round limit and rules. Closing the dialog stops the worker. Export CSV after completion. Win rates and lengths exclude unfinished games. Round metrics include all played rounds, even in unfinished games. Dice usage is the proportion of rounds in which that seat used the die. Overpayment measures final unused credit. Cooldown eliminations count players who could afford a die if all were ready.
 
-## Strategy comparison
+## Historical strategy comparison (100 gold)
 
 Run `node balance.js > balance.csv` to reproduce the [matchup report](balance.csv). The same simulation module powers the browser worker and this seeded run. Each pair plays 100 games per preset with 100 starting gold and a 500-round cap. The two rows per pair show opposite perspectives on the same games. Results below pool finished games against the other six strategies. Lengths are mean rounds per finished game.
 

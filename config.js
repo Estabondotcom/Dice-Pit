@@ -10,7 +10,7 @@ export const strategies = [
   "Adaptive",
 ];
 export const defaults = {
-  start: 100,
+  start: 50,
   max: 3,
   delay: { 4: 0, 6: 0, 8: 0, 10: 1, 12: 2, 20: 3 },
   mult: 1,

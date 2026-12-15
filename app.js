@@ -38,6 +38,13 @@ if (typeof prefs.r.delay === "number") {
       : Object.fromEntries(dice.map((d) => [d, prefs.r.delay]));
   save("prefs", prefs);
 }
+// Upgrade the old default once, so players can still choose 100 later.
+if (!prefs.startMigrated) {
+  if (prefs.r.start === 100 && dice.some((d) => prefs.r.cost[d] <= defaults.start))
+    prefs.r.start = defaults.start;
+  prefs.startMigrated = true;
+  save("prefs", prefs);
+}
 let stats = read("stats", {});
 let g, history, model, selected, plan;
 const active = () => ["summon", "raise"].includes(g.phase);
@@ -332,7 +339,7 @@ function render() {
 import { validate } from "./config.js";
 const dialog = document.querySelector("dialog");
 const experimental = (r = prefs.r) =>
-  JSON.stringify({ ...r, start: 100 }) !== JSON.stringify(defaults);
+  JSON.stringify({ ...r, start: defaults.start }) !== JSON.stringify(defaults);
 const field = (key, title, value, min = 1, max = 1000000, step = 1) =>
   "<label>" +
   title +
@@ -459,7 +466,7 @@ function cooldownTable(rules) {
     <tbody>${rows.join("")}</tbody></table>`;
 }
 const rulesText = `<h2>Official rules · 1.1</h2>
-<p>Each side starts with 100 fictional gold. Win by leaving your rival unable to afford any available die next round.</p>
+<p>Each side starts with ${defaults.start} fictional gold. Win by leaving your rival unable to afford any available die next round.</p>
 <h3>1 · Summon in secret</h3><p>Pick one to three different dice. Each costs half its sides. Tap again to deselect before confirming. Commit extra to bluff. Both sides lock choices before contributions are shown.</p>
 <h3>2 · Raise once</h3><p>Add dice up to three total, pay more, or do nothing. Credit pays for additions first. For example, commit 12 for a D4 and add a D20 for zero. Unused credit stays in the pot. Only contributions are public until reveal.</p>
 <h3>3 · Reveal</h3><p>Maximum rolls refund the die cost from the pot first. Highest sum takes the rest. Ties carry the remainder forward.</p>
