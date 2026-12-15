@@ -199,8 +199,7 @@ function side(p, i) {
           "<span>" +
           coin +
           g.r.cost[d] +
-          " · ◷" +
-          g.r.delay[d] +
+          (g.r.delay[d] ? " · ◷" + g.r.delay[d] : "") +
           "<small>" +
           status +
           "</small>" +
