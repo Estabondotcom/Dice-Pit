@@ -1,0 +1,153 @@
+import { fresh, play, visible } from "./match.js";
+const url = Deno.env.get("SUPABASE_URL")!;
+const admin = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const anon = Deno.env.get("SUPABASE_ANON_KEY")!;
+const headers = {
+  "Access-Control-Allow-Origin": "https://estabondotcom.github.io",
+  "Access-Control-Allow-Headers": "authorization,apikey,content-type",
+  "Access-Control-Allow-Methods": "POST,OPTIONS",
+  "Cache-Control": "no-store",
+};
+const respond = (data: unknown, status = 200) =>
+  Response.json(data, { status, headers });
+async function rpc(name: string, data: object) {
+  const res = await fetch(url + "/rest/v1/rpc/pit_" + name, {
+    method: "POST",
+    headers: {
+      apikey: admin,
+      Authorization: "Bearer " + admin,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) {
+    const err = await res.json();
+    if (err.message === "Retry") throw new Error("Retry");
+    if (err.code === "23505") throw new Error("Username taken.");
+    if (err.message === "Player unavailable")
+      throw new Error("Player unavailable");
+    throw new Error("Database unavailable.");
+  }
+  return res.json();
+}
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { headers });
+  if (req.method !== "POST") return respond({}, 405);
+  try {
+    const input = await req.json();
+    const { op, handle, room } = input;
+    if (op === "health") {
+      await rpc("email", { handle_in: "" });
+      return respond({ ready: true });
+    }
+    if (op === "login") {
+      if (typeof handle !== "string" || typeof input.password !== "string")
+        return respond({}, 400);
+      const email = await rpc("email", { handle_in: handle });
+      const res = await fetch(url + "/auth/v1/token?grant_type=password", {
+        method: "POST",
+        headers: { apikey: anon, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: email || "unavailable@example.invalid",
+          password: input.password,
+        }),
+      });
+      if (!res.ok || !email)
+        return respond(
+          { error: "Check username and password or try again later." },
+          401,
+        );
+      const { access_token, refresh_token } = await res.json();
+      return respond({ access_token, refresh_token });
+    }
+    const auth = await fetch(url + "/auth/v1/user", {
+      headers: {
+        apikey: anon,
+        Authorization: req.headers.get("Authorization") || "",
+      },
+    });
+    if (!auth.ok) return respond({ error: "Sign in again." }, 401);
+    const user = await auth.json();
+    if (!user.email_confirmed_at)
+      return respond({ error: "Confirm your email first." }, 403);
+    const actor = user.id;
+    if (
+      ["claim", "challenge"].includes(op) &&
+      !(typeof handle === "string" && /^[A-Za-z0-9_]{3,20}$/.test(handle))
+    )
+      return respond(
+        { error: "Use 3–20 letters, digits or underscores." },
+        400,
+      );
+    if (["play", "resign"].includes(op)) {
+      for (let tries = 0; tries < 3; tries++) {
+        const data = await rpc("lobby", { actor, op: "poll" });
+        if (!data.board || data.room !== room) return respond(visible(data));
+        try {
+          play(
+            data.board,
+            data.seat,
+            input,
+            () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296,
+          );
+        } catch {
+          return respond(
+            {
+              error: "Invalid move or stage closed. Check your dice and gold.",
+            },
+            400,
+          );
+        }
+        try {
+          return respond(
+            visible(
+              await rpc("lobby", {
+                actor,
+                op: "save",
+                table_id: room,
+                expected: data.revision,
+                payload: data.board,
+              }),
+            ),
+          );
+        } catch (e) {
+          if (!(e instanceof Error) || e.message !== "Retry") throw e;
+        }
+      }
+      return respond({ error: "Refresh and retry." }, 409);
+    }
+    if (
+      ![
+        "claim",
+        "challenge",
+        "accept",
+        "decline",
+        "poll",
+        "leave",
+        "away",
+      ].includes(op)
+    )
+      return respond({}, 400);
+    return respond(
+      visible(
+        await rpc("lobby", {
+          actor,
+          op,
+          arg: handle || "",
+          table_id: room || null,
+          payload: op === "accept" ? fresh() : null,
+        }),
+      ),
+    );
+  } catch (e) {
+    const message = e instanceof Error ? e.message : "";
+    return respond(
+      {
+        error: ["Username taken.", "Player unavailable"].includes(message)
+          ? message
+          : "Tavern unavailable. Try again later.",
+      },
+      400,
+    );
+  }
+});

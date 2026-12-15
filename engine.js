@@ -27,7 +27,7 @@ export function view(g, i) {
 export function minimum(r, p, a) {
   return Math.max(0, price(r, a) - p.credit);
 }
-function validateAction({ r, phase }, p, { add, pay }) {
+export function validateAction({ r, phase }, p, { add, pay }) {
   check(
     Array.isArray(add) && (phase === "raise" || add.length),
     "Select at least one die.",

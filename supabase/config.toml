@@ -1,0 +1,5 @@
+project_id = "rsbevtsqvvyukcbkhejz"
+
+[functions.tavern]
+# Password login has no session yet. All game calls verify the token via Auth.
+verify_jwt = false

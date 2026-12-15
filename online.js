@@ -1,0 +1,315 @@
+import { AuthClient } from "./vendor/auth.js";
+import { die, coin, portrait } from "./art.js";
+import { dice, price, defaults } from "./config.js";
+import { minimum } from "./engine.js";
+
+const url = "https://rsbevtsqvvyukcbkhejz.supabase.co";
+const key = "sb_publishable_Ztf9duzvCdEkT9Jpx9qoHw_QMD034cE";
+const redirectTo = new URL("online.html", location.href).href;
+const $ = (id) => document.getElementById(id);
+const page = $("online");
+const message = (text) => ($("message").textContent = text);
+const recovery = location.hash.includes("type=recovery");
+let auth,
+  state,
+  mode,
+  busy = false,
+  selected = [],
+  pay = 0;
+const button = (op, text, primary = false) =>
+  `<button type="button" data-op="${op}" class="${primary ? "primary" : ""}">${text}</button>`;
+async function request(op, fields = {}) {
+  const token =
+    op === "health" || op === "login"
+      ? null
+      : (await auth.getSession()).data.session?.access_token;
+  const res = await fetch(url + "/functions/v1/tavern", {
+    method: "POST",
+    headers: {
+      apikey: key,
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: "Bearer " + token } : {}),
+    },
+    body: JSON.stringify({ op, ...fields }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw Error(data.error || "The tavern is offline.");
+  return data;
+}
+function form(name) {
+  mode = name;
+  const signup = name === "register",
+    login = name === "login",
+    claim = name === "claim";
+  const title = {
+    register: "Create account",
+    login: "Sign in",
+    claim: "Choose username",
+    recover: "Send recovery email",
+    reset: "Set new password",
+  }[name];
+  page.innerHTML = `<h2>${title}</h2><form>
+ ${login || claim ? "<label>" + (claim ? "Username · 3–20 letters, digits or underscores" : "Username or email") + '<input name="identity" required autocomplete="username" autocapitalize="none" autocorrect="off"></label>' : ""}
+ ${signup || name === "recover" ? '<label>Email<input name="email" type="email" autocomplete="email" required></label>' : ""}
+ ${login || signup || name === "reset" ? '<label>Password<input type="password" name="password" required minlength="' + (login ? 1 : 10) + '" autocomplete="' + (login ? "current" : "new") + '"></label>' : ""}
+ ${signup || name === "reset" ? '<label>Confirm password<input name="confirmation" type="password" required autocomplete="new-password"></label>' : ""}
+ <button class="primary">${title}</button></form>
+ ${signup ? "<p>Use at least 10 characters. Confirm your email, then choose a public username.</p>" : ""}
+ ${login ? button("register", "Create account") + button("recover", "Forgot password?") : claim || name === "reset" ? "" : button("login", "Back to sign in")}`;
+}
+async function submit(f) {
+  const { identity, email, password, confirmation } = Object.fromEntries(
+    new FormData(f),
+  );
+  if (confirmation !== undefined && password !== confirmation)
+    throw Error("Passwords must match.");
+  if (mode === "claim") return sync("claim", { handle: identity.trim() });
+  let result;
+  if (mode === "register")
+    result = await auth.signUp({
+      email,
+      password,
+      options: { emailRedirectTo: redirectTo },
+    });
+  if (mode === "recover")
+    result = await auth.resetPasswordForEmail(email, { redirectTo });
+  if (mode === "reset") result = await auth.updateUser({ password });
+  if (mode === "login") {
+    if (identity.includes("@"))
+      result = await auth.signInWithPassword({
+        email: identity.trim(),
+        password,
+      });
+    else
+      result = await auth.setSession(
+        await request("login", { handle: identity.trim(), password }),
+      );
+  }
+  if (result.error) throw result.error;
+  if (mode === "recover" || (mode === "register" && !result.data.session)) {
+    form("login");
+    message("Check your inbox for a link from Dice Pit.");
+    return;
+  }
+  await sync();
+}
+function lobby(s) {
+  const top = `<h2>Welcome, ${s.me}</h2>`;
+  if (s.room)
+    return (
+      top +
+      `<p>${s.seat ? s.opponent + " challenged you" : "Waiting for " + s.opponent} · Casual match</p>` +
+      (s.seat ? button("accept", "Accept", true) : "") +
+      button("decline", s.seat ? "Decline" : "Cancel")
+    );
+  return (
+    top +
+    `<p>Casual games · ${defaults.start} gold · ${defaults.roundLimit} rounds</p>` +
+    (s.players.length
+      ? s.players
+          .map(
+            (handle) =>
+              `<div class="member"><strong>${handle}</strong><button data-op="challenge" data-handle="${handle}">Challenge</button></div>`,
+          )
+          .join("")
+      : "<p>No other players are available. Invite a friend to open this page and sign in.</p>")
+  );
+}
+function rack(p, other) {
+  return (
+    '<div class="rack">' +
+    dice
+      .map((d) => {
+        const locked = !other && p.dice.includes(d),
+          cd = p.cd[d];
+        const css = cd
+          ? "cool"
+          : locked
+            ? "locked"
+            : !other && selected.includes(d)
+              ? "selected"
+              : "";
+        return `<button data-d="${d}" class="${css}" ${other || cd || locked || state.waiting ? "disabled" : ""} aria-label="D${d} ${css}">${die(d, "D" + d)}<span>${coin}${state.r.cost[d]}${state.r.delay[d] ? " ◷" + state.r.delay[d] : ""}<small>${cd ? cd + " left" : locked ? "Locked" : css ? "Picked" : "Ready"}</small></span></button>`;
+      })
+      .join("") +
+    "</div>"
+  );
+}
+function renderMatch(s) {
+  const { seat, self, other, opponent, phase, result, waiting } = s;
+  const ended = phase === "over",
+    playing = !ended && phase !== "result";
+  const player = (p, label, i) =>
+    `<strong>${portrait(i)}${label} · ${coin}${p.gold}</strong> · Paid ${p.initial + (p.raise || 0)}`;
+  const label = (i) => (i === seat ? "You" : opponent);
+  let center = "Pot · " + s.pot + " gold",
+    controls = "";
+  if (result) {
+    center =
+      result.players
+        .map(
+          (p, i) =>
+            `<div>${label(i)} · ${p.dice.map((d, j) => "D" + d + " → " + p.rolls[j] + (p.refunds[j] ? " ★ +" + p.refunds[j] : "")).join(" · ")} = ${p.total} · ${p.net > 0 ? "+" : ""}${p.net} gold net</div>`,
+        )
+        .join("") +
+      (result.winner === null
+        ? "Tie · " + s.pot + " in pot"
+        : "Round won by " + label(result.winner));
+    for (const pair of [...result.tiebreak, ...result.sudden])
+      center +=
+        "<div>D20 · " +
+        label(0) +
+        " " +
+        pair[0] +
+        " vs " +
+        label(1) +
+        " " +
+        pair[1] +
+        "</div>";
+  }
+  if (ended)
+    controls =
+      "<h2>" +
+      (s.winner === seat ? "Victory" : "Defeat") +
+      "</h2>" +
+      (s.resigned != null
+        ? "By surrender"
+        : result?.atLimit
+          ? "Round limit"
+          : "Elimination") +
+      button("leave", "Back to lobby", true);
+  else if (waiting)
+    controls = "<p>Locked in · Waiting for " + opponent + "</p>";
+  else if (!playing) controls = button("play", "Next round", true);
+  else
+    controls = `<p>Selected cost ${price(s.r, selected)} · Credit <span id="credit"></span></p><div class="bet"><label for="amount">Commit gold</label><input id="amount" type="number" inputmode="numeric" min="0" max="${self.gold}" value="${pay}">${button("play", phase === "summon" ? "Summon dice" : "Confirm raise", true)}</div>`;
+  page.innerHTML =
+    player(other, opponent, 1) +
+    (playing ? rack(other, true) : "") +
+    '<div id="arena">' +
+    center +
+    "</div>" +
+    player(self, s.me, 0) +
+    (playing ? rack(self, false) : "") +
+    controls +
+    (!ended ? "<p>" + button("resign", "Surrender") + "</p>" : "");
+  if ($("amount")) {
+    const update = () => {
+      pay = $("amount").valueAsNumber;
+      $("credit").textContent = Math.max(
+        0,
+        self.credit + (pay || 0) - price(s.r, selected),
+      );
+    };
+    $("amount").oninput = update;
+    update();
+  }
+}
+async function sync(op = "poll", fields = {}) {
+  const s = await request(op, { room: state?.room, ...fields });
+  $("logout").hidden = false;
+  if (s.claim) return form("claim");
+  mode = "online";
+  if (JSON.stringify(s) === JSON.stringify(state)) return;
+  state = s;
+  selected = [];
+  pay = 0;
+  $("phase").textContent = s.phase
+    ? "Round " + s.round + " / " + s.r.roundLimit + " · " + s.phase
+    : "The Tavern";
+  if (s.phase) renderMatch(s);
+  else page.innerHTML = lobby(s);
+}
+async function run(fn) {
+  if (busy) return;
+  busy = true;
+  message("");
+  try {
+    await fn();
+  } catch (e) {
+    message(e.message);
+  } finally {
+    busy = false;
+  }
+}
+page.onsubmit = (e) => {
+  e.preventDefault();
+  run(() => submit(e.target));
+};
+page.onclick = (e) => {
+  const b = e.target.closest(
+    'button[type="button"],button[data-d],button[data-op]',
+  );
+  if (!b || busy) return;
+  run(async () => {
+    const { op, handle, d } = b.dataset;
+    if (d) {
+      const die = Number(d),
+        { r, self } = state;
+      const old = minimum(r, self, selected);
+      const add = selected.includes(die)
+        ? selected.filter((x) => x !== die)
+        : [...selected, die];
+      const min = minimum(r, self, add);
+      if (add.length + self.dice.length > r.max || min > self.gold)
+        throw Error("Check your gold and three-dice limit.");
+      selected = add;
+      if (!pay || pay === old || pay < min) pay = min;
+      return renderMatch(state);
+    }
+    if (["register", "login", "recover"].includes(op)) return form(op);
+    if (op === "resign" && !confirm("Surrender this game?")) return;
+    await sync(
+      op,
+      op === "play"
+        ? { add: selected, pay, round: state.round, phase: state.phase }
+        : { handle },
+    );
+  });
+};
+$("logout").onclick = () =>
+  run(async () => {
+    await request("away").catch(() => {});
+    await auth.signOut({ scope: "local" });
+    location.replace(redirectTo);
+  });
+async function init() {
+  try {
+    await request("health");
+    auth = new AuthClient({
+      url: url + "/auth/v1",
+      headers: { apikey: key },
+      storageKey: "dicepit-auth",
+      flowType: "implicit",
+    });
+    const { data, error } = await auth.getSession();
+    if (error) throw error;
+    if (!data.session) form("login");
+    else if (recovery) {
+      $("logout").hidden = false;
+      form("reset");
+    } else await sync();
+    setInterval(() => {
+      if (
+        mode === "online" &&
+        !document.hidden &&
+        !busy &&
+        (state?.room || Date.now() - lastPoll >= 12000)
+      ) {
+        lastPoll = Date.now();
+        busy = true;
+        sync()
+          .then(() => {
+            if ($("message").textContent === "Reconnecting…") message("");
+          })
+          .catch(() => message("Reconnecting…"))
+          .finally(() => (busy = false));
+      }
+    }, 3000);
+  } catch {
+    page.innerHTML =
+      '<h2>Tavern offline</h2><p>Online matches are unavailable. Your solo game is still available.</p><a href="./">Play solo</a>';
+  }
+}
+let lastPoll = 0;
+init();

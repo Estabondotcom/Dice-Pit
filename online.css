@@ -1,0 +1,95 @@
+#online {
+  padding: 20px 4% 8px;
+}
+#online form {
+  display: grid;
+  gap: 14px;
+  text-align: left;
+  max-width: 380px;
+  margin: 16px auto;
+}
+#online input {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 12px;
+  font: 16px system-ui;
+}
+#online p,
+#message,
+#online label {
+  font: 15px/1.5 system-ui;
+  color: var(--muted);
+}
+#message {
+  padding: 0 16px;
+  overflow-wrap: anywhere;
+}
+#online button {
+  margin: 4px;
+}
+#online button:disabled {
+  opacity: 0.6;
+}
+#online .rack button {
+  margin: 0;
+}
+#online .rack {
+  margin: 10px auto;
+}
+#online .rack span {
+  font-size: 13px;
+}
+#online .primary {
+  background: var(--gold);
+  color: #261808;
+  font-weight: bold;
+}
+#online .member {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  border-top: 1px solid var(--line);
+  padding: 8px 0;
+  overflow-wrap: anywhere;
+}
+#online .avatar {
+  width: 36px;
+  vertical-align: middle;
+  margin-right: 8px;
+}
+#online .bet {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+#online .bet input {
+  width: 90px;
+  margin: 0;
+}
+#online #arena {
+  min-height: 120px;
+  margin: 12px 0;
+  border-radius: 8px;
+}
+#online h2 {
+  font-size: 20px;
+}
+#online strong {
+  font-size: 19px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 500px) {
+  #online {
+    padding: 12px 2%;
+  }
+  #online .rack span {
+    font-size: 10px;
+  }
+  #online .avatar {
+    display: none;
+  }
+}

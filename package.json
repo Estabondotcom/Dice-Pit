@@ -1,6 +1,6 @@
 {
   "type": "module",
   "scripts": {
-    "test": "node game.test.js"
+    "test": "node --test game.test.js online.test.js"
   }
 }
