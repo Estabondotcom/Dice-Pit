@@ -1,3 +1,4 @@
+import { sound, setSound } from "./sound.js";
 import { dieStatus } from "./rack.js";
 import {
   defaults,
@@ -651,46 +652,12 @@ function runSim(f, r) {
     ais: [f.one.value, f.two.value],
   });
 }
-let audio;
-function sound(type, delay = 0) {
-  if (!prefs.sound) return;
-  try {
-    audio ??= new (window.AudioContext || window.webkitAudioContext)();
-    audio.resume();
-    const notes = {
-      pick: [440, 660],
-      roll: [160, 90, 130, 80],
-      crit: [990, 1320],
-      win: [392, 494, 587, 784],
-      loss: [294, 220, 147],
-    };
-    notes[type].forEach((freq, i) => {
-      const o = audio.createOscillator(),
-        gain = audio.createGain(),
-        t = audio.currentTime + delay + i * 0.075;
-      o.type = "triangle";
-      o.frequency.value = freq;
-      gain.gain.setValueAtTime(0.11, t);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.17);
-      o.connect(gain).connect(audio.destination);
-      o.start(t);
-      o.stop(t + 0.18);
-    });
-  } catch {}
-}
 function effects() {
   document.body.style.setProperty(
     "--duration",
     prefs.fast ? "0s" : 0.5 / prefs.speed + "s",
   );
-  html(
-    "mute",
-    '<svg width="20" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 9h4l6-5v16l-6-5H2Z"/><path d="' +
-      (prefs.sound
-        ? "M16 7Q21 12 16 17M19 4Q26 12 19 20"
-        : "M16 9l6 6m0-6-6 6") +
-      '"/></svg>',
-  );
+  setSound($("mute"), prefs.sound);
 }
 $("mute").onclick = () => {
   prefs.sound = !prefs.sound;

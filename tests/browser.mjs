@@ -84,6 +84,14 @@ try {
   async function player(id, handle) {
     const p = await browser.newPage({ viewport: { width: 375, height: 812 } });
     p.setDefaultTimeout(12500);
+    await p.addInitScript(() => {
+      window.notes = [];
+      const start = OscillatorNode.prototype.start;
+      OscillatorNode.prototype.start = function (...args) {
+        window.notes.push(this.frequency.value);
+        return start.apply(this, args);
+      };
+    });
     p.on("pageerror", console.error);
     await p.route("**/*", async (route) => {
       const r = route.request(),
@@ -146,6 +154,8 @@ try {
   }
   const alice = await player(a, "Alice"),
     bob = await player(b, "Bob");
+  await bob.click("#mute");
+  assert.equal(await bob.getAttribute("#mute", "aria-label"), "Enable sound");
   await bob.click("[data-op=lobby]");
   await bob.click("[data-op=challenge]");
   await bob.waitForSelector("text=Invite sent");
@@ -176,6 +186,10 @@ try {
     assert.doesNotMatch(await p.innerText("#online"), /current pot|summon dice/i);
     assert.equal(await p.locator("[data-d]").count(),0);
   }
+  assert.ok(await alice.evaluate(() => window.notes.includes(160)));
+  assert.deepEqual(await bob.evaluate(() => window.notes), []);
+  await bob.click("#mute");
+  assert.ok(await bob.evaluate(() => window.notes.includes(440)));
   const faces = (page) =>
     page.locator("#arena .roll svg.die text").allTextContents();
   const values = await faces(alice);
@@ -222,6 +236,7 @@ try {
   await bob.click("[data-op=resign]");
   await bob.waitForSelector("text=Defeat");
   assert.match(await bob.innerText(".record"), /2 L/);
+  assert.ok(await bob.evaluate(() => window.notes.includes(160) && window.notes.includes(294)));
   console.log("local human and ranked computer browser tests passed");
 } finally {
   await browser.close();

@@ -1,3 +1,4 @@
+import { sound, setSound, unlockAudio, matchSounds } from "./sound.js";
 import { dieStatus } from "./rack.js";
 import { AuthClient } from "./vendor/auth.js";
 import { die, coin, portrait, netBadge } from "./art.js";
@@ -9,6 +10,21 @@ const key = "sb_publishable_Ztf9duzvCdEkT9Jpx9qoHw_QMD034cE";
 const redirectTo = new URL("online.html", location.href).href;
 const $ = (id) => document.getElementById(id);
 const page = $("online");
+let soundOn = true;
+try {
+  soundOn = localStorage.getItem("pit-tavern-sound") !== "off";
+} catch {}
+setSound($("mute"), soundOn);
+$("mute").onclick = () => {
+  soundOn = !soundOn;
+  setSound($("mute"), soundOn);
+  try {
+    localStorage.setItem("pit-tavern-sound", soundOn ? "on" : "off");
+  } catch {}
+  sound("pick");
+};
+// Start Web Audio inside the gesture, before a server response arrives.
+page.addEventListener("click", unlockAudio, true);
 const message = (text) => ($("message").textContent = text);
 const recovery = location.hash.includes("type=recovery");
 let auth,
@@ -386,6 +402,7 @@ async function sync(op = "poll", fields = {}) {
   const leaders = $("leaders")?.open;
   const search = $("find")?.elements.handle.value;
   const focused = document.activeElement === $("amount") && !!$("amount");
+  if (!document.hidden) matchSounds(state, s, op, sound);
   state = s;
   if (!sameStage) {
     selected = [];
@@ -464,6 +481,7 @@ page.onclick = (e) => {
       if (add.length + self.dice.length > r.max || min > self.gold)
         throw Error("Check your gold and three-dice limit.");
       selected = add;
+      sound("pick");
       if (!pay || pay === old || pay < min) pay = min;
       return renderMatch(state);
     }

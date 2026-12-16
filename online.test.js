@@ -79,3 +79,38 @@ test("all computer profiles precommit privately, survive reloads and finish lega
     assert.equal(board.model.n, board.g.round);
   }
 });
+
+import { matchSounds } from "./sound.js";
+test("Tavern plays new results once from the local player's perspective", () => {
+  const before = { room: "one", seat: 1, phase: "raise" };
+  const result = {
+    round: 1,
+    players: [{ refund: 2 }, { refund: 0 }],
+    winner: 1,
+  };
+  const after = { ...before, phase: "summon", result };
+  const cues = (a, b, op = "poll") => {
+    const heard = [];
+    matchSounds(a, b, op, (type) => heard.push(type));
+    return heard;
+  };
+  assert.deepEqual(cues(before, { ...before, waiting: true }, "play"), [
+    "pick",
+  ]);
+  assert.deepEqual(cues(before, after), ["roll", "crit", "win"]);
+  assert.deepEqual(cues(before, { ...after, seat: 0 }, "play"), [
+    "roll",
+    "crit",
+  ]);
+  assert.deepEqual(cues(after, { ...after, ready: true }), []);
+  assert.deepEqual(cues(undefined, after), []);
+  assert.deepEqual(cues(before, { ...after, room: "two" }), []);
+  assert.deepEqual(cues(after, { ...after, phase: "over", winner: 0 }), [
+    "loss",
+  ]);
+  assert.deepEqual(cues(before, { ...after, phase: "over", winner: 0 }), [
+    "roll",
+    "crit",
+    "loss",
+  ]);
+});
