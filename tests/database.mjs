@@ -3,16 +3,35 @@ import fs from "node:fs";
 import assert from "node:assert/strict";
 const db = new PGlite();
 await db.exec(
-  "create role anon; create role authenticated; create role service_role; create schema auth; create table auth.users(id uuid primary key, email text,email_confirmed_at timestamptz);",
+  "create role anon; create role authenticated; create role service_role; create schema auth; create table auth.users(id uuid primary key, email text,email_confirmed_at timestamptz,raw_user_meta_data jsonb);",
 );
 await db.exec(
   fs.readFileSync("supabase/migrations/202612150001_tavern.sql", "utf8"),
+);
+await db.exec(
+  fs.readFileSync(
+    "supabase/migrations/202612150002_username_signup.sql",
+    "utf8",
+  ),
 );
 const [a, b, c] = (
   await db.query(
     "insert into auth.users select gen_random_uuid(),i||'@example.org',now() from generate_series(1,3)i returning id",
   )
 ).rows.map((x) => x.id);
+const register = (handle) =>
+  db.query(
+    "insert into auth.users values(gen_random_uuid(), 'test@players.dicepit.invalid', now(),$1)",
+    [{ pit_handle: handle }],
+  );
+await register("Test_handle");
+await assert.rejects(register("TEST_HANDLE"), /unique/);
+await assert.rejects(register("abc!"), /check constraint/);
+assert.equal(
+  (await db.query("select count(*) as n from auth.users")).rows[0].n,
+  4,
+);
+await db.exec("update pit.members set seen='-infinity'");
 await db.exec("set role authenticated");
 await assert.rejects(
   db.query("select public.pit_email('alice')"),

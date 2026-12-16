@@ -3,16 +3,18 @@ import fs from "node:fs";
 import assert from "node:assert/strict";
 const db = new PGlite();
 await db.exec(
-  "create role anon; create role authenticated; create role service_role; create schema auth; create table auth.users(id uuid primary key, email text,email_confirmed_at timestamptz);",
+  "create role anon; create role authenticated; create role service_role; create schema auth; create table auth.users(id uuid primary key, email text,email_confirmed_at timestamptz,raw_user_meta_data jsonb);",
 );
 await db.exec(
   fs.readFileSync("supabase/migrations/202612150001_tavern.sql", "utf8"),
 );
-const [a, b, c] = (
-  await db.query(
-    "insert into auth.users select gen_random_uuid(),i||'@example.org',now() from generate_series(1,3)i returning id",
-  )
-).rows.map((x) => x.id);
+await db.exec(
+  fs.readFileSync(
+    "supabase/migrations/202612150002_username_signup.sql",
+    "utf8",
+  ),
+);
+const [a, b] = [crypto.randomUUID(), crypto.randomUUID()];
 await db.exec("set role authenticated");
 await assert.rejects(
   db.query("select public.pit_email('alice')"),
@@ -45,6 +47,13 @@ globalThis.fetch = async (url, opt) => {
     expected = null,
     payload = null,
   } = JSON.parse(opt.body);
+  if (url.endsWith("pit_email")) {
+    const { handle_in } = JSON.parse(opt.body);
+    return Response.json(
+      (await db.query("select public.pit_email($1) as address", [handle_in]))
+        .rows[0].address,
+    );
+  }
   if (!actor) return Response.json(null);
   const data = await db.query(
     "select public.pit_lobby($1,$2,$3,$4,$5,$6) as r",
@@ -73,6 +82,19 @@ try {
             "access-control-allow-headers": "*",
           },
         });
+      if (url.pathname.endsWith("/signup")) {
+        const { email, data } = r.postDataJSON();
+        assert.equal(data.pit_handle, handle);
+        if (id === a) assert.match(email, /@players\.dicepit\.invalid$/);
+        else assert.equal(email, "bob@example.org");
+        await db.exec("reset role");
+        await db.query("insert into auth.users values($1,$2,now(),$3)", [
+          id,
+          email,
+          data,
+        ]);
+        await db.exec("set role service_role");
+      }
       if (url.pathname.includes("/auth/"))
         return route.fulfill({
           headers: { "access-control-allow-origin": "*" },
@@ -97,11 +119,12 @@ try {
       });
     });
     await p.goto("http://localhost/online.html");
-    await p.fill("[name=identity]", handle + "@example.org");
-    await p.fill("[name=password]", "local-test-only");
-    await p.click("form button");
-    await p.waitForSelector("text=Choose username");
+    assert.equal(await p.locator("[name=email]").count(), 0);
+    await p.click('[data-op="register"]');
     await p.fill("[name=identity]", handle);
+    if (id === b) await p.fill("[name=email]", "bob@example.org");
+    await p.fill("[name=password]", "local-test-only");
+    await p.fill("[name=confirmation]", "local-test-only");
     await p.click("form button");
     await p.waitForSelector("text=Welcome");
     return p;

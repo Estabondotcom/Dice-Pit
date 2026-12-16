@@ -40,6 +40,16 @@ Deno.serve(async (req) => {
       await rpc("email", { handle_in: "" });
       return respond({ ready: true });
     }
+    if (op === "available") {
+      if (typeof handle !== "string" || !/^[A-Za-z0-9_]{3,20}$/.test(handle))
+        return respond(
+          { error: "Use 3–20 letters, digits or underscores." },
+          400,
+        );
+      return respond({
+        available: !(await rpc("email", { handle_in: handle })),
+      });
+    }
     if (op === "login") {
       if (typeof handle !== "string" || typeof input.password !== "string")
         return respond({}, 400);

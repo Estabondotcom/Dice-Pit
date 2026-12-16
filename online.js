@@ -19,10 +19,9 @@ let auth,
 const button = (op, text, primary = false) =>
   `<button type="button" data-op="${op}" class="${primary ? "primary" : ""}">${text}</button>`;
 async function request(op, fields = {}) {
-  const token =
-    op === "health" || op === "login"
-      ? null
-      : (await auth.getSession()).data.session?.access_token;
+  const token = ["health", "login", "available"].includes(op)
+    ? null
+    : (await auth.getSession()).data.session?.access_token;
   const res = await fetch(url + "/functions/v1/tavern", {
     method: "POST",
     headers: {
@@ -49,12 +48,13 @@ function form(name) {
     reset: "Set new password",
   }[name];
   page.innerHTML = `<h2>${title}</h2><form>
- ${login || claim ? "<label>" + (claim ? "Username · 3–20 letters, digits or underscores" : "Username or email") + '<input name="identity" required autocomplete="username" autocapitalize="none" autocorrect="off"></label>' : ""}
- ${signup || name === "recover" ? '<label>Email<input name="email" type="email" autocomplete="email" required></label>' : ""}
+ ${login || signup || claim ? `<label>Username${login ? "" : " · 3–20 letters, digits or underscores"}<input name="identity" required pattern="[A-Za-z0-9_]{3,20}" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"></label>` : ""}
+ ${signup || name === "recover" ? `<label>Recovery email${signup ? " (optional)" : ""}<input name="email" type="email" autocomplete="email" ${signup ? "" : "required"}></label>` : ""}
  ${login || signup || name === "reset" ? '<label>Password<input type="password" name="password" required minlength="' + (login ? 1 : 10) + '" autocomplete="' + (login ? "current" : "new") + '"></label>' : ""}
  ${signup || name === "reset" ? '<label>Confirm password<input name="confirmation" type="password" required autocomplete="new-password"></label>' : ""}
  <button class="primary">${title}</button></form>
- ${signup ? "<p>Use at least 10 characters. Confirm your email, then choose a public username.</p>" : ""}
+ ${signup ? "<p>Use at least 10 characters for your password. Leave the recovery email blank to play without one. If you skip it, you won’t be able to reset a forgotten password.</p>" : ""}
+ ${name === "recover" ? "<p>Enter the recovery address you supplied at signup. Accounts created without one cannot receive reset links.</p>" : ""}
  ${login ? button("register", "Create account") + button("recover", "Forgot password?") : claim || name === "reset" ? "" : button("login", "Back to sign in")}`;
 }
 async function submit(f) {
@@ -65,30 +65,41 @@ async function submit(f) {
     throw Error("Passwords must match.");
   if (mode === "claim") return sync("claim", { handle: identity.trim() });
   let result;
-  if (mode === "register")
+  if (mode === "register") {
+    const handle = identity.trim();
+    const { available } = await request("available", { handle });
+    if (!available) throw Error("Username taken. Choose another.");
+    // Supabase password accounts require an identifier. .invalid cannot receive mail.
+    const address =
+      email.trim() || crypto.randomUUID() + "@players.dicepit.invalid";
     result = await auth.signUp({
-      email,
+      email: address,
       password,
-      options: { emailRedirectTo: redirectTo },
+      options: { data: { pit_handle: handle }, emailRedirectTo: redirectTo },
     });
+    if (result.error && result.error.status >= 500) {
+      if (!(await request("available", { handle })).available)
+        throw Error("Username taken. Choose another.");
+    }
+    if (!result.error && !result.data.session)
+      throw Error(
+        "Registration did not start a session. Try signing in or check the account settings.",
+      );
+  }
   if (mode === "recover")
     result = await auth.resetPasswordForEmail(email, { redirectTo });
   if (mode === "reset") result = await auth.updateUser({ password });
   if (mode === "login") {
-    if (identity.includes("@"))
-      result = await auth.signInWithPassword({
-        email: identity.trim(),
-        password,
-      });
-    else
-      result = await auth.setSession(
-        await request("login", { handle: identity.trim(), password }),
-      );
+    result = await auth.setSession(
+      await request("login", { handle: identity.trim(), password }),
+    );
   }
   if (result.error) throw result.error;
-  if (mode === "recover" || (mode === "register" && !result.data.session)) {
+  if (mode === "recover") {
     form("login");
-    message("Check your inbox for a link from Dice Pit.");
+    message(
+      "If that address has an account, check your inbox for a reset link.",
+    );
     return;
   }
   await sync();
