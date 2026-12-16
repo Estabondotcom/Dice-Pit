@@ -149,3 +149,24 @@
     font-size: 14px;
   }
 }
+#online .rolls {
+  text-align: center;
+  margin: 6px auto;
+}
+#online .rolls > div {
+  flex-wrap: wrap;
+}
+#online .rolls span {
+  overflow-wrap: anywhere;
+  max-width: 9em;
+}
+#online .roll {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+#online #arena small {
+  color: var(--gold);
+  letter-spacing: normal;
+  text-transform: none;
+  font-size: 14px;
+}

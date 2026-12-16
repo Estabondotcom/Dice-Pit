@@ -181,6 +181,24 @@ function lobby(s) {
 `
   );
 }
+function rolledDie(d, value, refund = 0, critical = value === d) {
+  const extra = refund ? " +" + refund : "";
+  return `<div class="roll${critical ? " crit" : ""}" role="img" aria-label="D${d} rolled ${value}${refund ? ", refund " + refund : ""}">${die(d, value)}D${d}${extra}</div>`;
+}
+function rolledHand(p, name) {
+  const hand = p.dice
+    .map((d, j) => rolledDie(d, p.rolls[j], p.refunds[j]))
+    .join("");
+  return `<div class="rolls"><div><span>${name}</span>${hand}<strong>= ${p.total}</strong></div></div>`;
+}
+function playoffs(h, label) {
+  return [...h.tiebreak, ...h.sudden]
+    .map(
+      (pair) =>
+        `<div class="rolls"><div><span>${label(0)}</span>${rolledDie(20, pair[0], 0, false)} vs ${rolledDie(20, pair[1], 0, false)}<span>${label(1)}</span></div></div>`,
+    )
+    .join("");
+}
 function replay(s) {
   const name = (i) => (i === s.seat ? "You" : s.opponent);
   return (
@@ -193,8 +211,8 @@ function replay(s) {
         (
           h,
         ) => `<details><summary>Round ${h.round} · ${h.winner === null ? "Tie" : "Won by " + name(h.winner)}</summary>
- ${h.players.map((p, i) => `<p><b>${name(i)}</b> · ${p.total} rolled<br>${p.dice.map((d, j) => "D" + d + " → " + p.rolls[j]).join(" · ")}<br>Initial ${p.initial} · Raise ${p.raise} · Refund ${p.refund}<br>Net ${p.net} · Balance ${p.gold}</p>`).join("")}
- <p>Pot ${h.gross} · Awarded ${h.award} · Remaining ${h.carry}</p></details>`,
+ ${h.players.map((p, i) => `${rolledHand(p, name(i))}<p>Initial ${p.initial} · Raise ${p.raise} · Refund ${p.refund}<br>Net ${p.net} · Balance ${p.gold}</p>`).join("")}
+ ${playoffs(h, name)}<p>Pot ${h.gross} · Awarded ${h.award} · Remaining ${h.carry}</p></details>`,
       )
       .join("") || "<p>No completed rounds yet.</p>")
   );
@@ -234,27 +252,17 @@ function renderMatch(s) {
       "<div>Round " +
       result.round +
       " · Results</div>" +
-      result.players
-        .map(
-          (p, i) =>
-            `<div>${label(i)} · ${p.dice.map((d, j) => "D" + d + " → " + p.rolls[j] + (p.refunds[j] ? " ★ +" + p.refunds[j] : "")).join(" · ")} = ${p.total} · ${p.net > 0 ? "+" : ""}${p.net} gold net</div>`,
-        )
+      [1 - seat, seat]
+        .map((i) => {
+          const p = result.players[i];
+          return `<div>${rolledHand(p, label(i))}<small>${p.net > 0 ? "+" : ""}${p.net} gold net</small></div>`;
+        })
         .join("") +
       (result.winner === null
         ? "Tie · " + result.carry + " in pot"
         : "Round won by " + label(result.winner));
     if (!ended) center += "<div>Current pot · " + s.pot + "</div>";
-    for (const pair of [...result.tiebreak, ...result.sudden])
-      center +=
-        "<div>D20 · " +
-        label(0) +
-        " " +
-        pair[0] +
-        " vs " +
-        label(1) +
-        " " +
-        pair[1] +
-        "</div>";
+    center += playoffs(result, label);
   }
   if (ended)
     controls =

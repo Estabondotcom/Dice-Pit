@@ -165,8 +165,19 @@ try {
   }
   await alice.waitForSelector("text=Round 1 · Results");
   await bob.waitForSelector("text=Round 1 · Results");
+  const faces = (page) =>
+    page.locator("#arena .roll svg.die text").allTextContents();
+  const values = await faces(alice);
+  assert.equal(values.length, 2);
+  assert.ok(values.every((value) => /^[1-4]$/.test(value)));
+  assert.deepEqual(await faces(bob), [...values].reverse());
   await bob.click("[data-op=history]");
-  await bob.waitForSelector("summary");
+  await bob.click("summary");
+  await bob.waitForSelector("details .roll svg.die");
+  assert.deepEqual(
+    await bob.locator("details .roll svg.die text").allTextContents(),
+    values,
+  );
   await bob.click("[data-op=closeHistory]");
   bob.on("dialog", (d) => d.accept());
   await bob.click("[data-op=resign]");
