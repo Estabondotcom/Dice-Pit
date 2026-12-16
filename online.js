@@ -139,11 +139,11 @@ const botLabel = (bot) =>
 const deltaLabel = (delta) =>
   delta == null ? "" : ` · ${delta > 0 ? "+" : ""}${delta} Elo`;
 const recordLine = (r) =>
-  `<div class="record">${r.place ? "#" + r.place : "Unranked"} · ${r.elo} Elo · ${r.wins} W / ${r.losses} L / ${r.draws} D</div>`;
+  `<div class="record">${r.place ? "#" + r.place : "Unranked"} · ${r.elo} Elo · ${r.wins} W / ${r.losses} L</div>`;
 function leaderboard(s) {
   return `<details id="leaders"><summary>Leaderboard</summary>
  <p>All Tavern matches count. Start at 1,000 Elo. Beating a stronger rival earns more points. Computer ratings stay fixed for each opponent. Surrender and forfeits count as losses. Solo practice stays unranked.</p>
- ${s.leaders.length ? "<table><thead><tr><th>Rank</th><th>Player</th><th>W/L/D</th><th>Elo</th></tr></thead><tbody>" + s.leaders.map((r) => `<tr class="${r.handle === s.me ? "turn" : ""}"><td>${r.place}</td><td>${r.handle}</td><td>${r.wins}/${r.losses}/${r.draws}</td><td>${r.elo}</td></tr>`).join("") + "</tbody></table>" : "<p>Finish a match to claim the first spot.</p>"}</details>`;
+ ${s.leaders.length ? "<table><thead><tr><th>Rank</th><th>Player</th><th>W/L</th><th>Elo</th></tr></thead><tbody>" + s.leaders.map((r) => `<tr class="${r.handle === s.me ? "turn" : ""}"><td>${r.place}</td><td>${r.handle}</td><td>${r.wins}/${r.losses}</td><td>${r.elo}</td></tr>`).join("") + "</tbody></table>" : "<p>Finish a match to claim the first spot.</p>"}</details>`;
 }
 function row(s) {
   const done = s.phase === "over";
@@ -154,9 +154,7 @@ function row(s) {
       ? "Challenge received"
       : "Challenge sent"
     : done
-      ? s.winner === null
-        ? "Draw"
-        : s.winner === s.seat
+      ? s.winner === s.seat
           ? "Victory"
           : "Defeat"
       : s.waiting
@@ -217,7 +215,7 @@ function lobby(s) {
  ${invites.length ? "<h3>Challenges</h3>" + invites.map(row).join("") : ""}
  <h3>In play · ${active.length}</h3>
  ${active.map(row).join("") || "<p>Challenge a friend to start a game. You can play at different times.</p>"}
- <p>Invites last 7 days. After 7 days without a move, the player who submitted wins. If neither moved, the game ends in a draw.</p>
+ <p>Invites last 7 days. After 7 days without a move, the player who submitted wins. If neither submitted, most gold wins. Equal balances trigger a D20 roll-off.</p>
  ${completed.length ? '<details id="past"><summary>Match history · ' + completed.length + "</summary>" + completed.map(row).join("") + "</details>" : ""}
 `
   );
@@ -311,10 +309,14 @@ function renderMatch(s) {
   if (ended)
     controls =
       "<h2>" +
-      (s.winner === null ? "Draw" : s.winner === seat ? "Victory" : "Defeat") +
+      (s.winner === seat ? "Victory" : "Defeat") +
       "</h2>" +
       (s.timedOut
-        ? "Seven days of inactivity"
+        ? "Seven-day timeout · " + (s.timeoutRolls == null
+          ? "Forfeit"
+          : s.timeoutRolls.length
+            ? "D20 roll-off" + playoffs({ tiebreak: s.timeoutRolls, sudden: [] }, label)
+            : "Most gold wins")
         : s.resigned != null
           ? "By surrender"
           : result?.atLimit

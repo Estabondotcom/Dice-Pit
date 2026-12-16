@@ -29,6 +29,7 @@ await db.exec(
     "utf8",
   ),
 );
+await db.exec(fs.readFileSync("supabase/migrations/202612160006_decisive_timeouts.sql", "utf8"));
 const [a, b] = [crypto.randomUUID(), crypto.randomUUID()];
 await db.exec("set role authenticated");
 await assert.rejects(
@@ -180,6 +181,7 @@ try {
   }
   const alice = await player(a, "Alice"),
     bob = await player(b, "Bob");
+  assert.doesNotMatch(await bob.innerText(".record"), /\d+ D/);
   await bob.click("#mute");
   assert.equal(await bob.getAttribute("#mute", "aria-label"), "Enable sound");
   await bob.waitForSelector("#find");
@@ -283,6 +285,7 @@ try {
   assert.ok(await bob.evaluate(() => window.effects.some(seconds => seconds > 0.5) && window.effects.some(seconds => seconds > 1.9)));
   await bob.tap("text=Return to lobby");
   await bob.waitForSelector("#find");
+  assert.equal(await bob.textContent("#leaders th:nth-child(3)"), "W/L");
   console.log("local human and ranked computer browser tests passed");
 } finally {
   await browser.close();

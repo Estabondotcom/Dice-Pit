@@ -29,6 +29,7 @@ await db.exec(
     "utf8",
   ),
 );
+await db.exec(fs.readFileSync("supabase/migrations/202612160006_decisive_timeouts.sql", "utf8"));
 const [a, b, c] = (
   await db.query(
     "insert into auth.users select gen_random_uuid(),i||'@example.org',now() from generate_series(1,3)i returning id",
@@ -98,7 +99,10 @@ const second = await challenge(a, "Chris");
 assert.equal((await rpc(a, "poll")).games.length, 2);
 assert.ok(!(await rpc(c, "accept", "", room, null, fresh())).board);
 assert.equal((await rpc(b, "accept", "", room, null, fresh())).seat, 1);
-await rpc(c, "accept", "", second, null, fresh());
+const unequal = fresh();
+play(unequal, 0, { phase: "summon", round: 1, add: [20], pay: 10 });
+play(unequal, 1, { phase: "summon", round: 1, add: [4], pay: 2 });
+await rpc(c, "accept", "", second, null, unequal);
 assert.ok(!(await rpc(c, "poll", "", room)).board);
 const board = fresh();
 const act = (i, phase, add = [], pay = 0) =>
@@ -130,7 +134,9 @@ assert.ok(finished.board.timedOut);
 assert.equal(finished.history.length, 1);
 await assert.rejects(save(a, 5), /Retry/);
 await expire(second);
-assert.equal((await rpc(c, "poll", "", second)).board.g.winner, null);
+const decision = await rpc(c, "poll", "", second);
+assert.equal(decision.board.g.winner, 1);
+assert.deepEqual(decision.timeoutRolls, []);
 const invite = await challenge(a, "Bob");
 await expire(invite);
 assert.ok(!(await rpc(b, "poll")).games.some((x) => x.room === invite));
@@ -138,10 +144,9 @@ assert.equal((await rpc(a, "leave")).games.length, 2);
 import { computerGame } from "../supabase/functions/tavern/match.js";
 const stats = async (id) => (await rpc(id, "poll")).record;
 assert.deepEqual(await stats(a), {
-  elo: 985,
+  elo: 969,
   wins: 0,
-  losses: 1,
-  draws: 1,
+  losses: 2,
   place: 3,
 });
 assert.equal((await stats(b)).wins, 1);
@@ -165,14 +170,14 @@ assert.equal(
 );
 play(match.board, 0, { op: "resign" });
 const lost = await rpc(a, "save", "", match.room, 0, match.board);
-assert.equal(lost.record.losses, 2);
+assert.equal(lost.record.losses, 3);
 assert.ok(lost.delta < 0);
 assert.equal(lost.bot.rating, 800);
 await assert.rejects(rpc(a, "save", "", match.room, 0, match.board), /Retry/);
 assert.deepEqual(await stats(a), lost.record);
 const timeout = await startBot();
 await expire(timeout.room);
-assert.equal((await stats(a)).losses, 3);
+assert.equal((await stats(a)).losses, 4);
 const won = await startBot();
 won.board.g.phase = "over";
 won.board.g.winner = 0;
@@ -183,5 +188,18 @@ assert.equal(settled.bot.rating, 800);
 assert.equal((await startBot()).bot.rating, 800);
 assert.equal((await rpc(a, "poll")).leaders.length, 3);
 assert.ok(!(await rpc(a, "poll")).leaders.some((r) => r.player));
+const equal = await challenge(a, "Bob");
+await rpc(b, "accept", "", equal, null, fresh());
+await expire(equal);
+const resolved = await rpc(a, "poll", "", equal);
+const rolls = resolved.timeoutRolls;
+for (const pair of rolls) assert.ok(pair.every(d => Number.isInteger(d) && d >= 1 && d <= 20));
+for (const [x,y] of rolls.slice(0,-1)) assert.equal(x,y);
+const [x,y] = rolls.at(-1);
+assert.notEqual(x,y);
+assert.equal(resolved.board.g.winner, x > y ? 0 : 1);
+assert.deepEqual((await rpc(b, "poll", "", equal)).timeoutRolls, rolls);
+assert.deepEqual(await stats(a), resolved.record);
+assert.ok((await rpc(a, "poll")).leaders.every(r => !("draws" in r)));
 console.log("database tests passed");
 await db.close();
