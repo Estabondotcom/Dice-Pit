@@ -196,6 +196,7 @@ try {
   await bob.click("[data-op=computer]");
   await bob.waitForSelector(".bot-label");
   const identity = await bob.innerText(".bot-label");
+  assert.match(identity, /^[0-9,]+ Elo$/);
   await bob.click('[data-d="6"]:enabled');
   await bob.click("[data-op=play]");
   await bob.waitForSelector("text=Confirm raise");

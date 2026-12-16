@@ -115,7 +115,7 @@ const roomButton = (s, op, text, primary = false) =>
   `<button type="button" data-op="${op}" data-room="${s.room}" class="${primary ? "primary" : ""}">${text}</button>`;
 const botLabel = (bot) =>
   bot
-    ? `<small class="bot-label">Computer · ${bot.difficulty} · ${bot.style} · ${bot.rating.toLocaleString("en-US")} Elo</small>`
+    ? `<small class="bot-label">${bot.rating.toLocaleString("en-US")} Elo</small>`
     : "";
 const deltaLabel = (delta) =>
   delta == null ? "" : ` · ${delta > 0 ? "+" : ""}${delta} Elo`;
