@@ -1,3 +1,4 @@
+import { dieStatus } from "./rack.js";
 import { AuthClient } from "./vendor/auth.js";
 import { die, coin, portrait } from "./art.js";
 import { dice, price, defaults } from "./config.js";
@@ -245,16 +246,11 @@ function rack(p, other) {
     dice
       .map((d) => {
         const locked =
-            !other && (p.dice.includes(d) || state.receipt?.add.includes(d)),
-          cd = p.cd[d];
-        const css = cd
-          ? "cool"
-          : locked
-            ? "locked"
-            : !other && selected.includes(d)
-              ? "selected"
-              : "";
-        return `<button data-d="${d}" class="${css}" ${other || cd || locked || state.waiting ? "disabled" : ""} aria-label="D${d} ${css}">${die(d)}<span>${coin}${state.r.cost[d]}${state.r.delay[d] ? " ◷" + state.r.delay[d] : ""}<small>${cd ? cd + " left" : locked ? "Locked" : css ? "Picked" : "Ready"}</small></span></button>`;
+          !other && (p.dice.includes(d) || state.receipt?.add.includes(d));
+        const { css, status, disabled } = dieStatus(
+          state.r, p, d, selected, locked, !other && !state.waiting,
+        );
+        return `<button data-d="${d}" class="${css}" ${disabled ? "disabled" : ""} aria-label="D${d} ${state.r.cost[d]} gold, ${status}">${die(d)}<span>${coin}${state.r.cost[d]}${state.r.delay[d] ? " ◷" + state.r.delay[d] : ""}<small>${status}</small></span></button>`;
       })
       .join("") +
     "</div>"
@@ -421,7 +417,7 @@ page.onclick = (e) => {
   const b = e.target.closest(
     'button[type="button"],button[data-d],button[data-op]',
   );
-  if (!b || busy) return;
+  if (!b || b.disabled || busy) return;
   run(async () => {
     const { op, handle, d, room } = b.dataset;
     if (op === "closeHistory") {

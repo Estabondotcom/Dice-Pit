@@ -315,3 +315,21 @@ test("each die shows its size before rolling and one actual value after rolling"
     }
   }
 });
+
+import { dieStatus } from "./rack.js";
+test("affordability includes selections and raise credit without disabling deselection", () => {
+  const p = game({ ...defaults, start: 10 }).players[0];
+  const status = (d, selected = []) => dieStatus(defaults, p, d, selected, false, true);
+  assert.equal(status(20).disabled, false);
+  assert.equal(status(20, [4]).css, "costly");
+  assert.equal(status(20, [4]).disabled, true);
+  assert.equal(status(4, [4, 12]).disabled, false);
+  p.gold = 0;
+  p.credit = 10;
+  assert.equal(status(20).disabled, false);
+  assert.equal(status(20, [6]).disabled, true);
+  p.cd[20] = 1;
+  assert.equal(status(20, [6]).css, "cool");
+  assert.equal(dieStatus(defaults, p, 4, [], true, true).css, "locked");
+  assert.equal(dieStatus(defaults, { cd: {} }, 4, [4], false, false).css, "");
+});

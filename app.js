@@ -1,3 +1,4 @@
+import { dieStatus } from "./rack.js";
 import {
   defaults,
   dice,
@@ -172,28 +173,16 @@ function side(p, i) {
     dice
       .map((d) => {
         const locked = p.dice.includes(d) && active() && !i;
-        const cd = p.cd[d];
-        const state = cd
-          ? "cool"
-          : locked
-            ? "locked"
-            : !i && selected.includes(d)
-              ? "selected"
-              : "";
-        const status = cd
-          ? cd + " left"
-          : locked
-            ? "Locked"
-            : state
-              ? "Picked"
-              : "Ready";
+        const { css: state, status, disabled } = dieStatus(
+          g.r, p, d, selected, locked, !i && active(),
+        );
         return (
           '<button class="' +
           state +
           '" data-d="' +
           d +
           '" ' +
-          (i || locked || cd || !active() ? "disabled" : "") +
+          (disabled ? "disabled" : "") +
           ' aria-label="D' +
           d +
           " " +
@@ -255,7 +244,7 @@ function render() {
   html("opponent", side(g.players[1], 1));
   html("human", side(me(), 0));
   $("human")
-    .querySelectorAll("[data-d]")
+    .querySelectorAll("[data-d]:enabled")
     .forEach((b) => (b.onclick = () => select(+b.dataset.d)));
   html(
     "arena",
