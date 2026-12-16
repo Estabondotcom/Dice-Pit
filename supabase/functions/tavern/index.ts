@@ -1,4 +1,4 @@
-import { fresh, play, visible } from "./match.js";
+import { computerGame, fresh, play, visible } from "./match.js";
 const url = Deno.env.get("SUPABASE_URL")!;
 const admin = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const anon = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -89,18 +89,22 @@ Deno.serve(async (req) => {
         { error: "Use 3–20 letters, digits or underscores." },
         400,
       );
+    const random = () =>
+      crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
+    if (op === "computer") {
+      return respond(
+        visible(
+          await rpc("lobby", { actor, op, payload: computerGame(random) }),
+        ),
+      );
+    }
     if (["play", "resign"].includes(op)) {
       for (let tries = 0; tries < 3; tries++) {
         const data = await rpc("lobby", { actor, op: "poll", table_id: room });
         if (!data.board || data.room !== room || data.board.g.phase === "over")
           return respond(visible(data));
         try {
-          play(
-            data.board,
-            data.seat,
-            input,
-            () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296,
-          );
+          play(data.board, data.seat, input, random);
         } catch {
           return respond(
             {

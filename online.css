@@ -170,3 +170,31 @@
   text-transform: none;
   font-size: 14px;
 }
+.record {
+  margin: 12px auto;
+  color: var(--gold);
+  font:
+    600 15px/1.5 system-ui,
+    sans-serif;
+}
+#online .bot-label,
+.computer small {
+  display: block;
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: 14px;
+  margin: 5px 0;
+}
+.computer {
+  padding: 10px;
+  border-block: 1px solid var(--line);
+  background: #100f0c4d;
+}
+#online .computer button {
+  min-width: 60%;
+  padding: 12px;
+}
+#leaders td {
+  padding: 6px 2px;
+  overflow-wrap: anywhere;
+}

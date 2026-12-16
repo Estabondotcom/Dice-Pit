@@ -1,0 +1,60 @@
+import { choose } from "../../../ai.js";
+import { view } from "../../../engine.js";
+
+// Fixed Elo benchmarks. Each game snapshots its opponent, including the
+// probability of overlooking the third die during the initial summon.
+export const roster = [
+  {
+    name: "Sven",
+    difficulty: "Easy",
+    style: "Aggressive",
+    rating: 800,
+    mistake: 0.8,
+  },
+  {
+    name: "Pip",
+    difficulty: "Easy",
+    style: "Conservative",
+    rating: 750,
+    mistake: 0.7,
+  },
+  {
+    name: "Mara",
+    difficulty: "Medium",
+    style: "Deceiver",
+    rating: 1000,
+    mistake: 0.25,
+  },
+  {
+    name: "Borin",
+    difficulty: "Medium",
+    style: "Aggressive",
+    rating: 1050,
+    mistake: 0.2,
+  },
+  {
+    name: "Astrid",
+    difficulty: "Hard",
+    style: "Tactical",
+    rating: 1200,
+    mistake: 0,
+  },
+  {
+    name: "Vesper",
+    difficulty: "Hard",
+    style: "Adaptive",
+    rating: 1250,
+    mistake: 0,
+  },
+];
+
+export function planMove(board, rng) {
+  const { g, bot, model } = board;
+  // A fresh, restricted view is the only game information the strategy receives.
+  const v = view(g, 1);
+  if (g.phase === "summon") {
+    board.handLimit = rng() < bot.mistake ? 2 : v.r.max;
+  }
+  v.r.max = board.handLimit;
+  board.pending[1] = choose(bot.style, v, model, rng);
+}

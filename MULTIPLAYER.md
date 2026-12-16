@@ -6,8 +6,8 @@ The solo game stays independent. Open [the separate tavern](https://estabondotco
 
 Use the existing Dice-pit project (`rsbevtsqvvyukcbkhejz`). The browser uses the project's public publishable key. Administrative credentials belong only in the server environment.
 
-1. Apply [the Tavern migration](supabase/migrations/202612150001_tavern.sql), [username registration](supabase/migrations/202612150002_username_signup.sql), [asynchronous games](supabase/migrations/202612160003_async_games.sql) and [player directory](supabase/migrations/202612160004_player_directory.sql) in order once through the project's SQL Editor or a Supabase migration. Check migration history first if GitHub integration has already applied it.
-2. Deploy the `tavern` Edge Function from this checkout. With the Supabase CLI signed in, run `supabase functions deploy tavern --project-ref rsbevtsqvvyukcbkhejz --no-verify-jwt`. The public health and password endpoints have no user JWT. The function authenticates every game request with Supabase Auth before deriving the player's ID. Supabase supplies SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY on the server. The client never needs these private credentials. Redeploy the function whenever engine.js or config.js changes.
+1. Apply [the Tavern migration](supabase/migrations/202612150001_tavern.sql), [username registration](supabase/migrations/202612150002_username_signup.sql), [asynchronous games](supabase/migrations/202612160003_async_games.sql), [player directory](supabase/migrations/202612160004_player_directory.sql) and [ranked games](supabase/migrations/202612160005_ranked_computers.sql) in order once through the project's SQL Editor or a Supabase migration. Check migration history first if GitHub integration has already applied it.
+2. Deploy the `tavern` Edge Function from this checkout. With the Supabase CLI signed in, run `supabase functions deploy tavern --project-ref rsbevtsqvvyukcbkhejz --no-verify-jwt`. The public health and password endpoints have no user JWT. The function authenticates every game request with Supabase Auth before deriving the player's ID. Supabase supplies SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY on the server. The client never needs these private credentials. Redeploy the function whenever engine.js, ai.js or config.js changes.
 3. In Authentication → URL Configuration add `https://estabondotcom.github.io/Dice-Pit/online.html` to allowed redirect URLs. Keep email confirmation off for immediate username registration. Recovery addresses are unverified, so only use your own address. Configure custom SMTP to deliver password resets outside the organization. Supabase's built-in sender is limited to authorized team addresses. Configure rate limits and monitor abuse before a public launch.
 4. Test with two accounts on separate devices or browser profiles. Register one with a recovery address and one without. Test signing out and back in by username. Test password recovery with the supplied address. Challenge the other player, accept, confirm both stages, compare results, reload mid-game and test surrender. Verify that neither player can read the other's pending selections.
 5. The solo page opens the preview in a separate tab so the current game stays open.
@@ -20,7 +20,24 @@ Both players can act in either order. Confirm your move and wait for “Move sav
 
 Each accepted challenge or confirmed move starts a fresh seven-day deadline. Reading or leaving a game does not change it. Expiration is resolved on the first visit by either player at or after the deadline. If one player submitted, the missing player forfeits. If neither submitted in the current stage, the game ends in a draw. Surrender ends a game immediately. Completed games remain under **Match history** while both accounts exist.
 
-The lobby refreshes about every nine seconds and open matches every three seconds while visible. There are no external notifications or rankings. Supabase usage limits apply. The public GitHub Pages origin is shared with other projects on the same hostname. Use a dedicated origin before handling a wider audience and update the function CORS and Auth redirects accordingly.
+The lobby refreshes about every nine seconds and open matches every three seconds while visible. There are no external notifications. Supabase usage limits apply. The public GitHub Pages origin is shared with other projects on the same hostname. Use a dedicated origin before handling a wider audience and update the function CORS and Auth redirects accordingly.
+
+## Ranked games
+
+Choose **Play Computer** from Lobby or My games. A random opponent commits privately before your move each stage. Each player has one open computer match. Returning resumes that match. Each opponent keeps a fixed profile, but learns about your prior hands only within the current match.
+
+| Opponent | Difficulty | Style | Elo benchmark |
+|---|---|---|---:|
+| Sven | Easy | Aggressive | 800 |
+| Pip | Easy | Conservative | 750 |
+| Mara | Medium | Deceiver | 1000 |
+| Borin | Medium | Aggressive | 1050 |
+| Astrid | Hard | Tactical | 1200 |
+| Vesper | Hard | Adaptive | 1250 |
+
+Easy and Medium opponents sometimes overlook a third die for a round. Hard opponents consider the full set of legal hands. These ratings are initial design estimates. All rolls and costs follow the same official rules.
+
+Tavern games against human and computer opponents share one record. Solo practice is separate. Ratings start at 1,000. Each game updates the human player's rating by 32 times the difference between the actual and expected result, rounded to the nearest point. Wins score 1, draws 0.5, losses 0. Human opponents receive opposite changes. Computer ratings stay fixed. Players appear on the leaderboard after their first result. Surrenders and forfeits count, including the seven-day timeout when the computer has already submitted. The database records each result once alongside the final move.
 
 ## Local verification
 

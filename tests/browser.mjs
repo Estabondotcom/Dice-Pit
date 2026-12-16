@@ -23,6 +23,12 @@ await db.exec(
     "utf8",
   ),
 );
+await db.exec(
+  fs.readFileSync(
+    "supabase/migrations/202612160005_ranked_computers.sql",
+    "utf8",
+  ),
+);
 const [a, b] = [crypto.randomUUID(), crypto.randomUUID()];
 await db.exec("set role authenticated");
 await assert.rejects(
@@ -186,7 +192,22 @@ try {
   await bob.click("#past summary");
   await bob.click("text=Review");
   await bob.waitForSelector("text=By surrender");
-  console.log("local two-player browser test passed");
+  await bob.click("[data-op=lobby]");
+  await bob.click("[data-op=computer]");
+  await bob.waitForSelector(".bot-label");
+  const identity = await bob.innerText(".bot-label");
+  await bob.click('[data-d="6"]:enabled');
+  await bob.click("[data-op=play]");
+  await bob.waitForSelector("text=Confirm raise");
+  await bob.click("[data-op=leave]");
+  await bob.click("[data-op=computer]");
+  assert.equal(await bob.innerText(".bot-label"), identity);
+  await bob.click("text=Confirm raise");
+  await bob.waitForSelector("text=Round 1 · Results");
+  await bob.click("[data-op=resign]");
+  await bob.waitForSelector("text=Defeat");
+  assert.match(await bob.innerText(".record"), /2 L/);
+  console.log("local human and ranked computer browser tests passed");
 } finally {
   await browser.close();
   await db.close();

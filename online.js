@@ -113,6 +113,19 @@ const dateLabel = (date) =>
   });
 const roomButton = (s, op, text, primary = false) =>
   `<button type="button" data-op="${op}" data-room="${s.room}" class="${primary ? "primary" : ""}">${text}</button>`;
+const botLabel = (bot) =>
+  bot
+    ? `<small class="bot-label">Computer · ${bot.difficulty} · ${bot.style}</small>`
+    : "";
+const deltaLabel = (delta) =>
+  delta == null ? "" : ` · ${delta > 0 ? "+" : ""}${delta} Elo`;
+const recordLine = (r) =>
+  `<div class="record">${r.place ? "#" + r.place : "Unranked"} · ${r.elo} Elo · ${r.wins} W / ${r.losses} L / ${r.draws} D</div>`;
+function leaderboard(s) {
+  return `<details id="leaders"><summary>Leaderboard</summary>
+ <p>All Tavern matches count. Start at 1,000 Elo. Beating a stronger rival earns more points. Surrender and forfeits count as losses. Solo practice stays unranked.</p>
+ ${s.leaders.length ? "<table><thead><tr><th>Rank</th><th>Player</th><th>W/L/D</th><th>Elo</th></tr></thead><tbody>" + s.leaders.map((r) => `<tr class="${r.handle === s.me ? "turn" : ""}"><td>${r.place}</td><td>${r.handle}</td><td>${r.wins}/${r.losses}/${r.draws}</td><td>${r.elo}</td></tr>`).join("") + "</tbody></table>" : "<p>Finish a match to claim the first spot.</p>"}</details>`;
+}
 function row(s) {
   const done = s.phase === "over";
   const invite = !s.phase;
@@ -136,14 +149,16 @@ function row(s) {
     ? (turn ? roomButton(s, "accept", "Accept", true) : "") +
       roomButton(s, "decline", turn ? "Decline" : "Cancel")
     : roomButton(s, "open", done ? "Review" : turn ? "Play" : "Open", turn);
-  return `<div class="member"><div><strong>${s.opponent}</strong>
- <div class="${turn ? "turn" : ""}">${status}</div>
+  return `<div class="member"><div><strong>${s.opponent}</strong>${botLabel(s.bot)}
+ <div class="${turn ? "turn" : ""}">${status}${deltaLabel(s.delta)}</div>
  <small>${invite ? "" : "Round " + s.round + " · " + (done ? "" : s.phase + " · ")}${done ? dateLabel(s.changed) : "Until " + dateLabel(s.deadline)}</small></div><div>${action}</div></div>`;
 }
 let showDirectory = false;
 function directory(s) {
   const current = new Map(
-    s.games.filter((g) => g.phase !== "over").map((g) => [g.opponent, g]),
+    s.games
+      .filter((g) => !g.bot && g.phase !== "over")
+      .map((g) => [g.opponent, g]),
   );
   const rows = s.directory.map(({ handle, online }) => {
     const match = current.get(handle);
@@ -167,8 +182,15 @@ function lobby(s) {
     .sort((a, b) => Number(a.waiting) - Number(b.waiting));
   const invites = s.games.filter((x) => !x.phase);
   const completed = s.games.filter((x) => x.phase === "over");
+  const computer = active.find((g) => g.bot);
   const heading = `<div class="match-nav tabs">${button("leave", "My games", !showDirectory)}${button("lobby", "Lobby", showDirectory)}</div>
-  <p>Welcome, ${s.me} · ${defaults.start} gold · ${defaults.roundLimit} rounds</p>`;
+  <p>Welcome, ${s.me} · ${defaults.start} gold · ${defaults.roundLimit} rounds</p>
+  ${recordLine(s.record)}
+  ${leaderboard(s)}
+  <div class="computer">
+    ${button("computer", computer ? "Resume vs " + computer.opponent : "Play Computer", true)}
+    ${computer ? botLabel(computer.bot) : "<small>Ranked · Random opponent</small>"}
+  </div>`;
   if (showDirectory) return heading + directory(s);
   return (
     heading +
@@ -299,6 +321,7 @@ function renderMatch(s) {
     button("history", "Round history") +
     "</div>" +
     player(other, opponent, 1) +
+    botLabel(s.bot) +
     (playing ? rack(other, true) : "") +
     '<div id="arena">' +
     center +
@@ -306,6 +329,7 @@ function renderMatch(s) {
     player(self, s.me, 0) +
     (playing ? rack(self, false) : "") +
     controls +
+    (ended ? deltaLabel(s.delta) + recordLine(s.record) : "") +
     (!ended
       ? "<p>" +
         (waiting
@@ -351,6 +375,7 @@ async function sync(op = "poll", fields = {}) {
     state.phase === s.phase &&
     state.waiting === s.waiting;
   const past = $("past")?.open;
+  const leaders = $("leaders")?.open;
   const search = $("find")?.elements.handle.value;
   const focused = document.activeElement === $("amount") && !!$("amount");
   state = s;
@@ -366,6 +391,7 @@ async function sync(op = "poll", fields = {}) {
     if (focused && sameStage) $("amount")?.focus();
   } else {
     page.innerHTML = lobby(s);
+    if (leaders) $("leaders").open = true;
     if (past && $("past")) $("past").open = true;
     if (search && op === "poll" && $("find"))
       $("find").elements.handle.value = search;
@@ -411,6 +437,7 @@ page.onclick = (e) => {
       }
       return sync("leave");
     }
+    if (op === "computer") return sync("computer");
     if (op === "open") return sync("poll", { room });
     if (room) return sync(op, { room });
     if (d) {
@@ -463,6 +490,7 @@ async function init() {
       if (
         mode === "online" &&
         !document.hidden &&
+        !(state?.bot && state.phase === "over") &&
         !busy &&
         !document.activeElement?.closest("#find") &&
         (force || state?.room || Date.now() - lastPoll >= 9000)

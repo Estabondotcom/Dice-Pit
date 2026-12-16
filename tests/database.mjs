@@ -23,6 +23,12 @@ await db.exec(
     "utf8",
   ),
 );
+await db.exec(
+  fs.readFileSync(
+    "supabase/migrations/202612160005_ranked_computers.sql",
+    "utf8",
+  ),
+);
 const [a, b, c] = (
   await db.query(
     "insert into auth.users select gen_random_uuid(),i||'@example.org',now() from generate_series(1,3)i returning id",
@@ -129,5 +135,49 @@ const invite = await challenge(a, "Bob");
 await expire(invite);
 assert.ok(!(await rpc(b, "poll")).games.some((x) => x.room === invite));
 assert.equal((await rpc(a, "leave")).games.length, 2);
+import { computerGame } from "../supabase/functions/tavern/match.js";
+const stats = async (id) => (await rpc(id, "poll")).record;
+assert.deepEqual(await stats(a), {
+  elo: 985,
+  wins: 0,
+  losses: 1,
+  draws: 1,
+  place: 3,
+});
+assert.equal((await stats(b)).wins, 1);
+const startBot = () =>
+  rpc(
+    a,
+    "computer",
+    "",
+    null,
+    null,
+    computerGame(() => 0),
+  );
+const match = await startBot();
+assert.equal(match.bot.name, "Sven");
+assert.equal((await startBot()).room, match.room);
+assert.ok(!(await rpc(b, "poll", "", match.room)).board);
+assert.equal(
+  (await rpc(a, "poll")).games.find((x) => x.room === match.room).opponent,
+  "Sven",
+);
+play(match.board, 0, { op: "resign" });
+const lost = await rpc(a, "save", "", match.room, 0, match.board);
+assert.equal(lost.record.losses, 2);
+assert.ok(lost.delta < 0);
+await assert.rejects(rpc(a, "save", "", match.room, 0, match.board), /Retry/);
+assert.deepEqual(await stats(a), lost.record);
+const timeout = await startBot();
+await expire(timeout.room);
+assert.equal((await stats(a)).losses, 3);
+const won = await startBot();
+won.board.g.phase = "over";
+won.board.g.winner = 0;
+const settled = await rpc(a, "save", "", won.room, 0, won.board);
+assert.equal(settled.record.wins, 1);
+assert.ok(settled.delta > 0);
+assert.equal((await rpc(a, "poll")).leaders.length, 3);
+assert.ok(!(await rpc(a, "poll")).leaders.some((r) => r.player));
 console.log("database tests passed");
 await db.close();

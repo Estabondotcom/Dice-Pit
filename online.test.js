@@ -37,3 +37,45 @@ test("surrender does not reveal locked choices", () => {
   assert.equal(s.other.dice, undefined);
   assert.throws(() => play(board, 0, { op: "resign" }));
 });
+
+import { computerGame } from "./supabase/functions/tavern/match.js";
+import { roster } from "./supabase/functions/tavern/opponents.js";
+import { view } from "./engine.js";
+import { choose } from "./ai.js";
+test("all computer profiles precommit privately, survive reloads and finish legal matches", () => {
+  let seed = 933;
+  const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (const [i, profile] of roster.entries()) {
+    let first = true;
+    let board = computerGame(() => {
+      if (first) {
+        first = false;
+        return (i + 0.5) / roster.length;
+      }
+      return rng();
+    });
+    assert.deepEqual(board.bot, profile);
+    for (let turn = 0; turn < 200 && board.g.phase !== "over"; turn++) {
+      board = JSON.parse(JSON.stringify(board));
+      const s = visible({ seat: 0, board });
+      assert.ok(s.ready);
+      assert.equal(s.other.dice, undefined);
+      assert.equal(s.pending, undefined);
+      assert.equal(s.model, undefined);
+      assert.deepEqual(board.bot, profile);
+      const move = choose("Aggressive", view(board.g, 0), {}, rng);
+      play(
+        board,
+        0,
+        { op: "play", phase: s.phase, round: s.round, ...move },
+        rng,
+      );
+      assert.equal(
+        board.g.pot + board.g.players[0].gold + board.g.players[1].gold,
+        100,
+      );
+    }
+    assert.equal(board.g.phase, "over");
+    assert.equal(board.model.n, board.g.round);
+  }
+});

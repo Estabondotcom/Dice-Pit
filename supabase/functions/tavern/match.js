@@ -1,7 +1,16 @@
+import { observe } from "../../../ai.js";
+import { roster, planMove } from "./opponents.js";
 import { game, view, commit, next, validateAction } from "../../../engine.js";
 import { check } from "../../../config.js";
 export function fresh() {
   return { g: game(), pending: [null, null], result: null };
+}
+export function computerGame(rng = Math.random) {
+  const board = fresh();
+  board.bot = { ...roster[Math.floor(rng() * roster.length)] };
+  board.model = {};
+  planMove(board, rng);
+  return board;
 }
 export function play(board, i, input, rng = Math.random) {
   const { g, pending } = board;
@@ -30,11 +39,13 @@ export function play(board, i, input, rng = Math.random) {
     const result = commit(g, g.phase, pending, rng);
     if (result) {
       board.result = result;
+      if (board.bot) observe(board.model, result.players[0], g.r);
       // Preserve the last reveal while either player starts the next round.
       if (g.phase === "result") next(g);
     }
   }
   board.pending = [null, null];
+  if (board.bot && g.phase !== "over") planMove(board, rng);
 }
 export function visible({ board, revision, ...info }) {
   if (!board) return info;
