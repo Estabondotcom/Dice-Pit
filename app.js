@@ -1,5 +1,5 @@
 import { sound, setSound } from "./sound.js";
-import { dieStatus } from "./rack.js";
+import { dieStatus, refreshRack } from "./rack.js";
 import {
   defaults,
   dice,
@@ -82,7 +82,8 @@ function select(d) {
   if (!g.r.extra || +$("pay").value <= old || +$("pay").value < min())
     $("pay").value = min();
   sound("pick");
-  render();
+  refreshRack($("human"), g.r, p, selected);
+  update();
 }
 function hint(s) {
   $("hint").textContent = s;
@@ -245,7 +246,7 @@ function render() {
   html("opponent", side(g.players[1], 1));
   html("human", side(me(), 0));
   $("human")
-    .querySelectorAll("[data-d]:enabled")
+    .querySelectorAll("[data-d]")
     .forEach((b) => (b.onclick = () => select(+b.dataset.d)));
   html(
     "arena",
@@ -300,7 +301,10 @@ function render() {
     result: "Next Round",
     over: "New game",
   }[g.phase];
-  if (playing) update();
+  if (playing) {
+    refreshRack($("human"), g.r, me(), selected);
+    update();
+  }
   else
     hint(
       h.atLimit

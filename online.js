@@ -1,5 +1,5 @@
 import { sound, setSound, unlockAudio, matchSounds } from "./sound.js";
-import { dieStatus } from "./rack.js";
+import { dieStatus, refreshRack } from "./rack.js";
 import { AuthClient } from "./vendor/auth.js";
 import { die, coin, portrait, netBadge } from "./art.js";
 import { dice, price, defaults } from "./config.js";
@@ -31,6 +31,8 @@ let auth,
   state,
   mode,
   busy = false,
+  polling = false,
+  revision = 0,
   selected = [],
   pay = 0;
 const button = (op, text, primary = false) =>
@@ -258,7 +260,7 @@ function replay(s) {
 }
 function rack(p, other) {
   return (
-    '<div class="rack">' +
+    (other ? '<div class="rack">' : '<div class="rack" id="my-rack">') +
     dice
       .map((d) => {
         const locked =
@@ -335,7 +337,7 @@ function renderMatch(s) {
         : "");
   else if (!playing) controls = button("play", "Next round", true);
   else
-    controls = `<p>Selected cost ${price(s.r, selected)} · Credit <span id="credit"></span></p><div class="bet"><label for="amount">Commit gold</label><input id="amount" type="number" inputmode="numeric" min="0" max="${self.gold}" value="${pay}">${button("play", phase === "summon" ? "Summon dice" : "Confirm raise", true)}</div>`;
+    controls = `<p>Dice cost <b id="dice-cost"></b> · Credit <span id="credit"></span></p><div class="bet"><label for="amount">Commit gold</label><input id="amount" type="number" inputmode="numeric" min="0" max="${self.gold}" value="${pay}">${button("play", phase === "summon" ? "Summon dice" : "Confirm raise", true)}</div>`;
   page.innerHTML =
     '<div class="match-nav">' +
     button("leave", "My games") +
@@ -367,7 +369,9 @@ function renderMatch(s) {
         button("resign", "Surrender")
       : "");
   if ($("amount")) {
+    refreshRack($("my-rack"), s.r, self, selected);
     const update = () => {
+      $("dice-cost").textContent = price(s.r, [...self.dice, ...selected]);
       pay = $("amount").valueAsNumber;
       $("credit").textContent = Math.max(
         0,
@@ -379,10 +383,13 @@ function renderMatch(s) {
   }
 }
 async function sync(op = "poll", fields = {}) {
+  const version = revision;
   const s = await request(op, {
     room: op === "leave" ? null : state?.room,
     ...fields,
   });
+  // A foreground action supersedes any older background response.
+  if (version !== revision) return;
   if (op === "history" && s.history) {
     mode = "history";
     page.innerHTML = replay(s);
@@ -424,6 +431,7 @@ async function sync(op = "poll", fields = {}) {
 }
 async function run(fn) {
   if (busy) return;
+  revision++;
   busy = true;
   message("");
   try {
@@ -483,16 +491,26 @@ page.onclick = (e) => {
       selected = add;
       sound("pick");
       if (!pay || pay === old || pay < min) pay = min;
-      return renderMatch(state);
+      refreshRack(b.closest(".rack"), r, self, selected);
+      $("amount").value = pay;
+      $("amount").oninput();
+      return;
     }
     if (["register", "login", "recover"].includes(op)) return form(op);
     if (op === "resign" && !confirm("Surrender this game?")) return;
-    await sync(
-      op,
-      op === "play"
-        ? { add: selected, pay, round: state.round, phase: state.phase }
-        : { handle },
-    );
+    if (op === "play") {
+      const label = b.textContent;
+      b.disabled = true;
+      b.textContent = "Saving…";
+      try {
+        await sync(op, { add: selected, pay, round: state.round, phase: state.phase });
+      } finally {
+        b.disabled = false;
+        b.textContent = label;
+      }
+      return;
+    }
+    await sync(op, { handle });
   });
 };
 $("logout").onclick = () =>
@@ -522,18 +540,19 @@ async function init() {
         mode === "online" &&
         !document.hidden &&
         !(state?.bot && state.phase === "over") &&
-        !busy &&
+        !busy && !polling &&
         !document.activeElement?.closest("#find") &&
         (force || state?.room || Date.now() - lastPoll >= 9000)
       ) {
         lastPoll = Date.now();
-        busy = true;
+        polling = true;
+        const version = revision;
         sync()
           .then(() => {
             if ($("message").textContent === "Reconnecting…") message("");
           })
-          .catch(() => message("Reconnecting…"))
-          .finally(() => (busy = false));
+          .catch(() => { if (version === revision) message("Reconnecting…"); })
+          .finally(() => (polling = false));
       }
     }
     setInterval(refresh, 3000);

@@ -39,10 +39,12 @@ input {
   cursor: pointer;
   touch-action: manipulation;
 }
-button:hover:enabled {
-  color: #ffe2a2;
-  border-color: var(--gold);
-  filter: brightness(1.2);
+@media (hover: hover) {
+  button:hover:enabled {
+    color: #ffe2a2;
+    border-color: var(--gold);
+    filter: brightness(1.2);
+  }
 }
 button:disabled {
   cursor: default;
@@ -239,12 +241,40 @@ strong,
 }
 .rack .selected,
 .rack .locked {
-  background: #76552952;
+  background: #90632473;
   border-color: #edc481;
   box-shadow: inset 0 0 16px #ffc05333;
 }
 .rack .locked {
-  border-style: dashed;
+  opacity: 1;
+}
+.rack button {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.rack button > * {
+  pointer-events: none;
+}
+.rack button:enabled:active {
+  background: #a07a4277;
+}
+.rack :is(.selected, .locked)::before {
+  content: "✓";
+  position: absolute;
+  z-index: 1;
+  top: -4px;
+  right: -2px;
+  width: 17px;
+  border-radius: 50%;
+  background: #ffd990;
+  color: #281802;
+  font: bold 13px/17px system-ui;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rack .die { transition: transform 120ms ease; }
+  .rack :is(.selected, .locked) .die { transform: translateY(-3px); }
+  .rack button:enabled:active .die { transform: scale(.93); }
 }
 .cool .die {
   filter: grayscale(1);

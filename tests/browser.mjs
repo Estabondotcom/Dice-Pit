@@ -81,8 +81,24 @@ const browser = await chromium.launch({
   args: ["--no-sandbox"],
 });
 try {
+  const solo = await browser.newPage({
+    hasTouch: true, isMobile: true, viewport: { width: 375, height: 812 },
+  });
+  await solo.route("http://localhost/**", route =>
+    route.fulfill({ path: process.cwd() + new URL(route.request().url()).pathname }));
+  await solo.goto("http://localhost/index.html");
+  for (const d of [4, 6, 8, 6]) await solo.tap(`#human [data-d="${d}"]`);
+  assert.equal(await solo.inputValue("#pay"), "6");
+  await solo.tap("#action");
+  await solo.tap('#human [data-d="10"]');
+  assert.deepEqual(await solo.locator("#human .locked:disabled").evaluateAll(
+    buttons => buttons.map(b => b.dataset.d)), ["4", "8"]);
+  assert.equal(await solo.inputValue("#pay"), "5");
+  await solo.close();
+
+  let holdPoll;
   async function player(id, handle) {
-    const p = await browser.newPage({ viewport: { width: 375, height: 812 } });
+    const p = await browser.newPage({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 812 } });
     p.setDefaultTimeout(12500);
     await p.addInitScript(() => {
       window.notes = [];
@@ -135,6 +151,9 @@ try {
           body: r.postData(),
         }),
       );
+      if (holdPoll && id === a && r.postDataJSON().op === "poll") {
+        await holdPoll();
+      }
       await route.fulfill({
         status: result.status,
         headers: { "access-control-allow-origin": "*" },
@@ -162,11 +181,26 @@ try {
   await bob.click("[data-op=leave]");
   await alice.click("[data-op=accept]");
   await bob.click("[data-op=open]");
+  // Hold a stale snapshot until Alice submits her move by touch.
+  let resume;
+  const delayed = new Promise(resolve => { resume = resolve; });
+  await alice.waitForSelector("#my-rack");
+  const started = new Promise(resolve => {
+    holdPoll = () => { resolve(); return delayed; };
+  });
+  await alice.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await started;
   for (const p of [alice, bob]) {
-    await p.click('[data-d="4"]:enabled');
-    await p.click("[data-op=play]");
+    await p.tap('#my-rack [data-d="4"]');
+    await p.tap('#my-rack [data-d="8"]');
+    await p.tap('#my-rack [data-d="8"]');
+    assert.equal(await p.inputValue("#amount"), "2");
+    await p.tap("[data-op=play]");
     if (p === alice) {
       await alice.waitForSelector("text=Move saved");
+      holdPoll = null;
+      resume();
+      await alice.waitForSelector('#my-rack [data-d="4"].locked:disabled');
       await alice.click("[data-op=lobby]");
       await alice.waitForSelector("text=Open game");
       await alice.click("[data-op=leave]");
@@ -177,6 +211,8 @@ try {
   await alice.click("[data-op=open]");
   for (const p of [bob, alice]) {
     await p.waitForSelector("text=Confirm raise");
+    assert.equal(await p.locator('#my-rack [data-d="4"].locked:disabled').count(), 1);
+    assert.equal(await p.innerText("#dice-cost"), "2");
     await p.click("[data-op=play]");
   }
   await alice.waitForSelector("text=Round 1 · Results");

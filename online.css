@@ -28,7 +28,7 @@
 #online button {
   margin: 4px;
 }
-#online button:disabled {
+#online button:disabled:not(.locked) {
   opacity: 0.6;
 }
 #online .rack button {
