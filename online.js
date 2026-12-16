@@ -115,7 +115,7 @@ const roomButton = (s, op, text, primary = false) =>
   `<button type="button" data-op="${op}" data-room="${s.room}" class="${primary ? "primary" : ""}">${text}</button>`;
 const botLabel = (bot) =>
   bot
-    ? `<small class="bot-label">Computer · ${bot.difficulty} · ${bot.style}</small>`
+    ? `<small class="bot-label">Computer · ${bot.difficulty} · ${bot.style} · ${bot.rating.toLocaleString("en-US")} Elo</small>`
     : "";
 const deltaLabel = (delta) =>
   delta == null ? "" : ` · ${delta > 0 ? "+" : ""}${delta} Elo`;
@@ -123,7 +123,7 @@ const recordLine = (r) =>
   `<div class="record">${r.place ? "#" + r.place : "Unranked"} · ${r.elo} Elo · ${r.wins} W / ${r.losses} L / ${r.draws} D</div>`;
 function leaderboard(s) {
   return `<details id="leaders"><summary>Leaderboard</summary>
- <p>All Tavern matches count. Start at 1,000 Elo. Beating a stronger rival earns more points. Surrender and forfeits count as losses. Solo practice stays unranked.</p>
+ <p>All Tavern matches count. Start at 1,000 Elo. Beating a stronger rival earns more points. Computer ratings stay fixed for each opponent. Surrender and forfeits count as losses. Solo practice stays unranked.</p>
  ${s.leaders.length ? "<table><thead><tr><th>Rank</th><th>Player</th><th>W/L/D</th><th>Elo</th></tr></thead><tbody>" + s.leaders.map((r) => `<tr class="${r.handle === s.me ? "turn" : ""}"><td>${r.place}</td><td>${r.handle}</td><td>${r.wins}/${r.losses}/${r.draws}</td><td>${r.elo}</td></tr>`).join("") + "</tbody></table>" : "<p>Finish a match to claim the first spot.</p>"}</details>`;
 }
 function row(s) {

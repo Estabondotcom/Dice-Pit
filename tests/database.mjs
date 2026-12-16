@@ -156,6 +156,7 @@ const startBot = () =>
   );
 const match = await startBot();
 assert.equal(match.bot.name, "Sven");
+assert.equal(match.bot.rating, 800);
 assert.equal((await startBot()).room, match.room);
 assert.ok(!(await rpc(b, "poll", "", match.room)).board);
 assert.equal(
@@ -166,6 +167,7 @@ play(match.board, 0, { op: "resign" });
 const lost = await rpc(a, "save", "", match.room, 0, match.board);
 assert.equal(lost.record.losses, 2);
 assert.ok(lost.delta < 0);
+assert.equal(lost.bot.rating, 800);
 await assert.rejects(rpc(a, "save", "", match.room, 0, match.board), /Retry/);
 assert.deepEqual(await stats(a), lost.record);
 const timeout = await startBot();
@@ -177,6 +179,8 @@ won.board.g.winner = 0;
 const settled = await rpc(a, "save", "", won.room, 0, won.board);
 assert.equal(settled.record.wins, 1);
 assert.ok(settled.delta > 0);
+assert.equal(settled.bot.rating, 800);
+assert.equal((await startBot()).bot.rating, 800);
 assert.equal((await rpc(a, "poll")).leaders.length, 3);
 assert.ok(!(await rpc(a, "poll")).leaders.some((r) => r.player));
 console.log("database tests passed");
