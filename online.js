@@ -104,26 +104,74 @@ async function submit(f) {
   }
   await sync();
 }
+const dateLabel = (date) =>
+  new Date(date).toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+const roomButton = (s, op, text, primary = false) =>
+  `<button type="button" data-op="${op}" data-room="${s.room}" class="${primary ? "primary" : ""}">${text}</button>`;
+function row(s) {
+  const done = s.phase === "over";
+  const invite = !s.phase;
+  const turn = invite ? s.seat === 1 : !done && !s.waiting;
+  const status = invite
+    ? turn
+      ? "Challenge received"
+      : "Challenge sent"
+    : done
+      ? s.winner === null
+        ? "Draw"
+        : s.winner === s.seat
+          ? "Victory"
+          : "Defeat"
+      : s.waiting
+        ? "Waiting for opponent"
+        : s.ready
+          ? "Your move · Rival ready"
+          : "Your move";
+  const action = invite
+    ? (turn ? roomButton(s, "accept", "Accept", true) : "") +
+      roomButton(s, "decline", turn ? "Decline" : "Cancel")
+    : roomButton(s, "open", done ? "Review" : turn ? "Play" : "Open", turn);
+  return `<div class="member"><div><strong>${s.opponent}</strong>
+ <div class="${turn ? "turn" : ""}">${status}</div>
+ <small>${invite ? "" : "Round " + s.round + " · " + (done ? "" : s.phase + " · ")}${done ? dateLabel(s.changed) : "Until " + dateLabel(s.deadline)}</small></div><div>${action}</div></div>`;
+}
 function lobby(s) {
-  const top = `<h2>Welcome, ${s.me}</h2>`;
-  if (s.room)
-    return (
-      top +
-      `<p>${s.seat ? s.opponent + " challenged you" : "Waiting for " + s.opponent} · Casual match</p>` +
-      (s.seat ? button("accept", "Accept", true) : "") +
-      button("decline", s.seat ? "Decline" : "Cancel")
-    );
+  const active = s.games
+    .filter((x) => x.phase && x.phase !== "over")
+    .sort((a, b) => Number(a.waiting) - Number(b.waiting));
+  const invites = s.games.filter((x) => !x.phase);
+  const completed = s.games.filter((x) => x.phase === "over");
+  return `<h2>My games</h2><p>Welcome, ${s.me} · ${defaults.start} gold · ${defaults.roundLimit} rounds</p>
+ <form id="find"><label>Challenge by username<input name="handle" placeholder="Online or offline" required pattern="[A-Za-z0-9_]{3,20}" autocomplete="off" autocapitalize="none" spellcheck="false"></label><button class="primary">Challenge</button></form>
+ ${invites.length ? "<h3>Challenges</h3>" + invites.map(row).join("") : ""}
+ <h3>In play · ${active.length}</h3>
+ ${active.map(row).join("") || "<p>Challenge a friend to start a game. You can play at different times.</p>"}
+ <p>Invites last 7 days. After 7 days without a move, the player who submitted wins. If neither moved, the game ends in a draw.</p>
+ ${completed.length ? '<details id="past"><summary>Match history · ' + completed.length + "</summary>" + completed.map(row).join("") + "</details>" : ""}
+ <h3>Available now</h3>
+ ${s.players.map((handle) => `<div class="member"><strong>${handle}</strong><button data-op="challenge" data-handle="${handle}">Challenge</button></div>`).join("") || "<p>No other players online.</p>"}`;
+}
+function replay(s) {
+  const name = (i) => (i === s.seat ? "You" : s.opponent);
   return (
-    top +
-    `<p>Casual games · ${defaults.start} gold · ${defaults.roundLimit} rounds</p>` +
-    (s.players.length
-      ? s.players
-          .map(
-            (handle) =>
-              `<div class="member"><strong>${handle}</strong><button data-op="challenge" data-handle="${handle}">Challenge</button></div>`,
-          )
-          .join("")
-      : "<p>No other players are available. Invite a friend to open this page and sign in.</p>")
+    "<h2>Round history</h2>" +
+    button("closeHistory", "Back to match") +
+    (s.history
+      .slice()
+      .reverse()
+      .map(
+        (
+          h,
+        ) => `<details><summary>Round ${h.round} · ${h.winner === null ? "Tie" : "Won by " + name(h.winner)}</summary>
+ ${h.players.map((p, i) => `<p><b>${name(i)}</b> · ${p.total} rolled<br>${p.dice.map((d, j) => "D" + d + " → " + p.rolls[j]).join(" · ")}<br>Initial ${p.initial} · Raise ${p.raise} · Refund ${p.refund}<br>Net ${p.net} · Balance ${p.gold}</p>`).join("")}
+ <p>Pot ${h.gross} · Awarded ${h.award} · Remaining ${h.carry}</p></details>`,
+      )
+      .join("") || "<p>No completed rounds yet.</p>")
   );
 }
 function rack(p, other) {
@@ -131,7 +179,8 @@ function rack(p, other) {
     '<div class="rack">' +
     dice
       .map((d) => {
-        const locked = !other && p.dice.includes(d),
+        const locked =
+            !other && (p.dice.includes(d) || state.receipt?.add.includes(d)),
           cd = p.cd[d];
         const css = cd
           ? "cool"
@@ -155,8 +204,11 @@ function renderMatch(s) {
   const label = (i) => (i === seat ? "You" : opponent);
   let center = "Pot · " + s.pot + " gold",
     controls = "";
-  if (result) {
+  if (result && (ended || phase === "summon")) {
     center =
+      "<div>Round " +
+      result.round +
+      " · Results</div>" +
       result.players
         .map(
           (p, i) =>
@@ -164,8 +216,9 @@ function renderMatch(s) {
         )
         .join("") +
       (result.winner === null
-        ? "Tie · " + s.pot + " in pot"
+        ? "Tie · " + result.carry + " in pot"
         : "Round won by " + label(result.winner));
+    if (!ended) center += "<div>Current pot · " + s.pot + "</div>";
     for (const pair of [...result.tiebreak, ...result.sudden])
       center +=
         "<div>D20 · " +
@@ -181,20 +234,36 @@ function renderMatch(s) {
   if (ended)
     controls =
       "<h2>" +
-      (s.winner === seat ? "Victory" : "Defeat") +
+      (s.winner === null ? "Draw" : s.winner === seat ? "Victory" : "Defeat") +
       "</h2>" +
-      (s.resigned != null
-        ? "By surrender"
-        : result?.atLimit
-          ? "Round limit"
-          : "Elimination") +
-      button("leave", "Back to lobby", true);
+      (s.timedOut
+        ? "Seven days of inactivity"
+        : s.resigned != null
+          ? "By surrender"
+          : result?.atLimit
+            ? "Round limit"
+            : "Elimination");
   else if (waiting)
-    controls = "<p>Locked in · Waiting for " + opponent + "</p>";
+    controls =
+      "<p>Locked in · Waiting for " +
+      opponent +
+      "</p>" +
+      (s.receipt
+        ? "<p>Submitted " +
+          (s.receipt.add.map((d) => "D" + d).join(", ") ||
+            "no additional dice") +
+          " · " +
+          s.receipt.pay +
+          " gold</p>"
+        : "");
   else if (!playing) controls = button("play", "Next round", true);
   else
     controls = `<p>Selected cost ${price(s.r, selected)} · Credit <span id="credit"></span></p><div class="bet"><label for="amount">Commit gold</label><input id="amount" type="number" inputmode="numeric" min="0" max="${self.gold}" value="${pay}">${button("play", phase === "summon" ? "Summon dice" : "Confirm raise", true)}</div>`;
   page.innerHTML =
+    '<div class="match-nav">' +
+    button("leave", "My games") +
+    button("history", "Round history") +
+    "</div>" +
     player(other, opponent, 1) +
     (playing ? rack(other, true) : "") +
     '<div id="arena">' +
@@ -203,7 +272,18 @@ function renderMatch(s) {
     player(self, s.me, 0) +
     (playing ? rack(self, false) : "") +
     controls +
-    (!ended ? "<p>" + button("resign", "Surrender") + "</p>" : "");
+    (!ended
+      ? "<p>" +
+        (waiting
+          ? "Move saved. You can leave and return later."
+          : s.ready
+            ? "Your opponent has moved."
+            : "Confirm a move to save it.") +
+        "<br>Deadline · " +
+        dateLabel(s.deadline) +
+        "</p>" +
+        button("resign", "Surrender")
+      : "");
   if ($("amount")) {
     const update = () => {
       pay = $("amount").valueAsNumber;
@@ -217,19 +297,44 @@ function renderMatch(s) {
   }
 }
 async function sync(op = "poll", fields = {}) {
-  const s = await request(op, { room: state?.room, ...fields });
+  const s = await request(op, {
+    room: op === "leave" ? null : state?.room,
+    ...fields,
+  });
+  if (op === "history" && s.history) {
+    mode = "history";
+    page.innerHTML = replay(s);
+    return;
+  }
   $("logout").hidden = false;
   if (s.claim) return form("claim");
   mode = "online";
   if (JSON.stringify(s) === JSON.stringify(state)) return;
+  const sameStage =
+    state?.room &&
+    state.room === s.room &&
+    state.round === s.round &&
+    state.phase === s.phase &&
+    state.waiting === s.waiting;
+  const past = $("past")?.open;
+  const search = $("find")?.elements.handle.value;
+  const focused = document.activeElement === $("amount") && !!$("amount");
   state = s;
-  selected = [];
-  pay = 0;
+  if (!sameStage) {
+    selected = [];
+    pay = 0;
+  }
   $("phase").textContent = s.phase
     ? "Round " + s.round + " / " + s.r.roundLimit + " · " + s.phase
     : "The Tavern";
-  if (s.phase) renderMatch(s);
-  else page.innerHTML = lobby(s);
+  if (s.phase) {
+    renderMatch(s);
+    if (focused && sameStage) $("amount")?.focus();
+  } else {
+    page.innerHTML = lobby(s);
+    if (past && $("past")) $("past").open = true;
+    if (search && op === "poll") $("find").elements.handle.value = search;
+  }
 }
 async function run(fn) {
   if (busy) return;
@@ -245,6 +350,10 @@ async function run(fn) {
 }
 page.onsubmit = (e) => {
   e.preventDefault();
+  if (e.target.id === "find")
+    return run(() =>
+      sync("challenge", { handle: e.target.elements.handle.value.trim() }),
+    );
   run(() => submit(e.target));
 };
 page.onclick = (e) => {
@@ -253,7 +362,14 @@ page.onclick = (e) => {
   );
   if (!b || busy) return;
   run(async () => {
-    const { op, handle, d } = b.dataset;
+    const { op, handle, d, room } = b.dataset;
+    if (op === "closeHistory") {
+      mode = "online";
+      renderMatch(state);
+      return sync();
+    }
+    if (op === "open") return sync("poll", { room });
+    if (room) return sync(op, { room });
     if (d) {
       const die = Number(d),
         { r, self } = state;
@@ -300,12 +416,13 @@ async function init() {
       $("logout").hidden = false;
       form("reset");
     } else await sync();
-    setInterval(() => {
+    function refresh(force = false) {
       if (
         mode === "online" &&
         !document.hidden &&
         !busy &&
-        (state?.room || Date.now() - lastPoll >= 12000)
+        !document.activeElement?.closest("#find") &&
+        (force || state?.room || Date.now() - lastPoll >= 9000)
       ) {
         lastPoll = Date.now();
         busy = true;
@@ -316,7 +433,9 @@ async function init() {
           .catch(() => message("Reconnecting…"))
           .finally(() => (busy = false));
       }
-    }, 3000);
+    }
+    setInterval(refresh, 3000);
+    document.addEventListener("visibilitychange", () => refresh(true));
   } catch {
     page.innerHTML =
       '<h2>Tavern offline</h2><p>Online matches are unavailable. Your solo game is still available.</p><a href="./">Play solo</a>';

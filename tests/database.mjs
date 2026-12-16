@@ -14,6 +14,9 @@ await db.exec(
     "utf8",
   ),
 );
+await db.exec(
+  fs.readFileSync("supabase/migrations/202612160003_async_games.sql", "utf8"),
+);
 const [a, b, c] = (
   await db.query(
     "insert into auth.users select gen_random_uuid(),i||'@example.org',now() from generate_series(1,3)i returning id",
@@ -55,17 +58,63 @@ await rpc(a, "claim", "Alice");
 await rpc(b, "claim", "Bob");
 await rpc(c, "claim", "Chris");
 assert.equal((await rpc(a, "poll")).players.length, 2);
-const { room } = await rpc(a, "challenge", "Bob");
-await assert.rejects(rpc(c, "challenge", "Bob"), /unavailable/);
-assert.ok(!(await rpc(c, "accept", "", room, null, {})).board);
-assert.equal(
-  (await rpc(b, "accept", "", room, null, { g: { phase: "summon" } })).seat,
-  1,
-);
-await rpc(a, "save", "", room, 0, { g: { phase: "over" } });
-await assert.rejects(rpc(b, "save", "", room, 0, {}), /Retry/);
-await rpc(a, "leave", "", room);
-await rpc(a, "challenge", "Chris");
-await rpc(b, "leave", "", room);
+import { fresh, play } from "../supabase/functions/tavern/match.js";
+const expire = async (room) => {
+  await db.exec("reset role");
+  await db.query(
+    "update pit.tables set expires=now()-interval '1 second' where id=$1",
+    [room],
+  );
+  await db.exec("set role service_role");
+};
+const challenge = async (id, handle) =>
+  (await rpc(id, "challenge", handle)).games.find(
+    (x) =>
+      x.phase === null && x.opponent.toLowerCase() === handle.toLowerCase(),
+  ).room;
+await rpc(b, "away");
+const room = await challenge(a, "bOb");
+await assert.rejects(rpc(b, "challenge", "Alice"), /Already playing/);
+const second = await challenge(a, "Chris");
+assert.equal((await rpc(a, "poll")).games.length, 2);
+assert.ok(!(await rpc(c, "accept", "", room, null, fresh())).board);
+assert.equal((await rpc(b, "accept", "", room, null, fresh())).seat, 1);
+await rpc(c, "accept", "", second, null, fresh());
+assert.ok(!(await rpc(c, "poll", "", room)).board);
+const board = fresh();
+const act = (i, phase, add = [], pay = 0) =>
+  play(board, i, { phase, round: 1, add, pay }, () => 0);
+const save = (id, rev) => rpc(id, "save", "", room, rev, board);
+act(0, "summon", [20], 15);
+const saved = await save(a, 0);
+assert.ok(saved.board.pending[0]);
+await assert.rejects(save(b, 0), /Retry/);
+const games = (await rpc(a, "poll")).games;
+assert.ok(games.find((x) => x.room === room).waiting);
+assert.equal(games.find((x) => x.room === second).waiting, false);
+assert.equal((await rpc(b, "poll")).games[0].ready, true);
+assert.equal((await rpc(a, "poll", "", room)).deadline, saved.deadline);
+assert.ok(!JSON.stringify(games).includes('"pay"'));
+act(1, "summon", [4], 2);
+await save(b, 1);
+act(1, "raise");
+await save(b, 2);
+act(0, "raise");
+await save(a, 3);
+assert.equal((await rpc(b, "history", "", room)).history[0].round, 1);
+play(board, 1, { phase: "summon", round: 2, add: [4], pay: 2 });
+await save(b, 4);
+await expire(room);
+const finished = await rpc(a, "history", "", room);
+assert.equal(finished.board.g.winner, 1);
+assert.ok(finished.board.timedOut);
+assert.equal(finished.history.length, 1);
+await assert.rejects(save(a, 5), /Retry/);
+await expire(second);
+assert.equal((await rpc(c, "poll", "", second)).board.g.winner, null);
+const invite = await challenge(a, "Bob");
+await expire(invite);
+assert.ok(!(await rpc(b, "poll")).games.some((x) => x.room === invite));
+assert.equal((await rpc(a, "leave")).games.length, 2);
 console.log("database tests passed");
 await db.close();

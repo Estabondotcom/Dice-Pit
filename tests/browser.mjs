@@ -14,6 +14,9 @@ await db.exec(
     "utf8",
   ),
 );
+await db.exec(
+  fs.readFileSync("supabase/migrations/202612160003_async_games.sql", "utf8"),
+);
 const [a, b] = [crypto.randomUUID(), crypto.randomUUID()];
 await db.exec("set role authenticated");
 await assert.rejects(
@@ -133,19 +136,34 @@ try {
     bob = await player(b, "Bob");
   await bob.click("[data-op=challenge]");
   await alice.click("[data-op=accept]");
+  await bob.click("[data-op=open]");
   for (const p of [alice, bob]) {
     await p.click('[data-d="4"]:enabled');
     await p.click("[data-op=play]");
-    await p
-      .waitForSelector("text=Waiting for", { timeout: 800 })
-      .catch(() => {});
+    if (p === alice) {
+      await alice.waitForSelector("text=Move saved");
+      await alice.click("[data-op=leave]");
+      await alice.waitForSelector("text=Waiting for opponent");
+    }
   }
+  await alice.waitForSelector("text=Your move");
+  await alice.click("[data-op=open]");
   for (const p of [bob, alice]) {
     await p.waitForSelector("text=Confirm raise");
     await p.click("[data-op=play]");
   }
-  await alice.waitForSelector("text=Next round");
-  await bob.waitForSelector("text=Next round");
+  await alice.waitForSelector("text=Round 1 · Results");
+  await bob.waitForSelector("text=Round 1 · Results");
+  await bob.click("[data-op=history]");
+  await bob.waitForSelector("summary");
+  await bob.click("[data-op=closeHistory]");
+  bob.on("dialog", (d) => d.accept());
+  await bob.click("[data-op=resign]");
+  await bob.waitForSelector("text=Defeat");
+  await bob.click("[data-op=leave]");
+  await bob.click("#past summary");
+  await bob.click("text=Review");
+  await bob.waitForSelector("text=By surrender");
   console.log("local two-player browser test passed");
 } finally {
   await browser.close();

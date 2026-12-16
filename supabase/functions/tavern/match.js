@@ -26,7 +26,14 @@ export function play(board, i, input, rng = Math.random) {
   if (g.phase === "result") {
     next(g);
     board.result = null;
-  } else board.result = commit(g, g.phase, pending, rng) ?? null;
+  } else {
+    const result = commit(g, g.phase, pending, rng);
+    if (result) {
+      board.result = result;
+      // Preserve the last reveal while either player starts the next round.
+      if (g.phase === "result") next(g);
+    }
+  }
   board.pending = [null, null];
 }
 export function visible({ board, revision, ...info }) {
@@ -36,6 +43,9 @@ export function visible({ board, revision, ...info }) {
     ...info,
     ...view(g, info.seat),
     waiting: !!pending[info.seat],
+    ready: !!pending[1 - info.seat],
+    receipt: pending[info.seat]?.add ? pending[info.seat] : null,
+    timedOut: !!board.timedOut,
     result,
     winner: g.winner,
     resigned,

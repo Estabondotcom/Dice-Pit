@@ -93,3 +93,45 @@
     display: none;
   }
 }
+#online .member {
+  text-align: left;
+  padding: 14px 0;
+  color: var(--muted);
+  line-height: 1.5;
+}
+#online .member strong {
+  color: #fff0d5;
+}
+#online .member small {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 13px;
+}
+#online .member > div:last-child {
+  text-align: right;
+}
+#online .turn {
+  color: #9ce2bd;
+}
+#online #find {
+  display: flex;
+  align-items: end;
+  gap: 6px;
+}
+#find label {
+  flex: 1;
+  min-width: 0;
+}
+#online #find button {
+  margin: 0;
+  padding: 13px;
+}
+.match-nav {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+#online #arena {
+  font-size: 17px;
+  gap: 8px;
+}

@@ -7,7 +7,7 @@ test("private submissions, simultaneous raises, duplicate guards and synchronize
   const read = (seat) => visible({ seat, board, revision: 5 });
   const original = read(1);
   play(board, 0, action("summon", [4], 12));
-  assert.deepEqual(read(1), original);
+  assert.deepEqual(read(1), { ...original, ready: true });
   assert.ok(read(0).waiting);
   assert.throws(() => play(board, 0, action("summon", [20], 10)));
   play(board, 1, action("summon", [6], 3));
@@ -16,14 +16,14 @@ test("private submissions, simultaneous raises, duplicate guards and synchronize
   assert.equal(read(1).other.dice, undefined);
   const raised = read(1);
   play(board, 0, action("raise", [20], 0));
-  assert.deepEqual(read(1), raised);
+  assert.deepEqual(read(1), { ...raised, ready: true });
   assert.throws(() => play(board, 1, action("raise", [6], 3)));
   play(board, 1, action("raise", [], 0), () => 0);
   assert.equal(read(1).result.winner, 0);
   assert.deepEqual(read(1).result.players[0].dice, [4, 20]);
-  for (const seat of [0, 1]) play(board, seat, action("result", [], 0));
+
   assert.equal(read(0).round, 2);
-  assert.equal(read(0).result, null);
+  assert.equal(read(0).result.round, 1);
   assert.equal(read(1).other.cd[20], 3);
   assert.throws(() => play(board, 0, action("summon", [4], 2)));
 });

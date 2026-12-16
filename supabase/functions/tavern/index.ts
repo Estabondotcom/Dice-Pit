@@ -91,8 +91,9 @@ Deno.serve(async (req) => {
       );
     if (["play", "resign"].includes(op)) {
       for (let tries = 0; tries < 3; tries++) {
-        const data = await rpc("lobby", { actor, op: "poll" });
-        if (!data.board || data.room !== room) return respond(visible(data));
+        const data = await rpc("lobby", { actor, op: "poll", table_id: room });
+        if (!data.board || data.room !== room || data.board.g.phase === "over")
+          return respond(visible(data));
         try {
           play(
             data.board,
@@ -133,6 +134,7 @@ Deno.serve(async (req) => {
         "accept",
         "decline",
         "poll",
+        "history",
         "leave",
         "away",
       ].includes(op)
@@ -153,9 +155,12 @@ Deno.serve(async (req) => {
     const message = e instanceof Error ? e.message : "";
     return respond(
       {
-        error: ["Username taken.", "Player unavailable"].includes(message)
-          ? message
-          : "Tavern unavailable. Try again later.",
+        error:
+          message === "Already playing"
+            ? "You already have a match or invitation with this player."
+            : ["Username taken.", "Player unavailable"].includes(message)
+              ? message
+              : "Tavern unavailable. Try again later.",
       },
       400,
     );
