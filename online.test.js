@@ -80,7 +80,7 @@ test("all computer profiles precommit privately, survive reloads and finish lega
   }
 });
 
-import { matchSounds } from "./sound.js";
+import { matchSounds, rollClip } from "./sound.js";
 test("Tavern plays new results once from the local player's perspective", () => {
   const before = { room: "one", seat: 1, phase: "raise" };
   const result = {
@@ -97,20 +97,34 @@ test("Tavern plays new results once from the local player's perspective", () => 
   assert.deepEqual(cues(before, { ...before, waiting: true }, "play"), [
     "pick",
   ]);
-  assert.deepEqual(cues(before, after), ["roll", "crit", "win"]);
+  assert.deepEqual(cues(before, after), ["roll", "crit", "round-won"]);
   assert.deepEqual(cues(before, { ...after, seat: 0 }, "play"), [
     "roll",
     "crit",
+    "round-lost",
   ]);
+  assert.deepEqual(cues(before, { ...after, result: { ...result, winner: null } }),
+    ["roll", "crit", "round-tie"]);
+  assert.deepEqual(cues(before, { ...after, phase: "over", winner: 1 }),
+    ["roll", "crit", "match-won"]);
   assert.deepEqual(cues(after, { ...after, ready: true }), []);
   assert.deepEqual(cues(undefined, after), []);
   assert.deepEqual(cues(before, { ...after, room: "two" }), []);
   assert.deepEqual(cues(after, { ...after, phase: "over", winner: 0 }), [
-    "loss",
+    "match-lost",
   ]);
   assert.deepEqual(cues(before, { ...after, phase: "over", winner: 0 }), [
     "roll",
     "crit",
-    "loss",
+    "match-lost",
   ]);
+});
+
+
+test("the four roll recordings have equal selection ranges", () => {
+  for (let i = 0; i < 4; i++) {
+    for (const edge of [0, 0.999999]) {
+      assert.equal(rollClip(() => (i + edge) / 4), "dice-roll-" + (i + 1));
+    }
+  }
 });

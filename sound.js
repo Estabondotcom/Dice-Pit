@@ -3,7 +3,10 @@ let enabled = false;
 export function unlockAudio() {
   if (!enabled) return;
   try {
-    audio ??= new (window.AudioContext || window.webkitAudioContext)();
+    if (!audio) {
+      audio = new (window.AudioContext || window.webkitAudioContext)();
+      for (const name of Object.keys(levels)) loadClip(name, audio);
+    }
     if (audio.state !== "running") audio.resume().catch(() => {});
   } catch {}
 }
@@ -12,60 +15,106 @@ export function unlockAudio() {
 // Short noise bursts soften the attack. Uneven bounce spacing avoids a beat.
 const impacts = {
   // [seconds, strength, relative pitch]
-  pick: [[0, .85, 1], [.021, .23, 1.34]],
-  roll: [
-    [0, .6, .86], [.029, .46, 1.2], [.084, .56, .94],
-    [.142, .42, 1.33], [.185, .45, .81], [.22, .34, 1.17],
-    [.302, .34, .93], [.335, .24, 1.19], [.391, .29, .9],
-    [.455, .22, 1.08], [.504, .15, .97], [.538, .09, 1.13],
+  pick: [
+    [0, 0.85, 1],
+    [0.021, 0.23, 1.34],
   ],
-  crit: [[0, .58, 1.8], [.05, .42, 2.13]],
-  win: [[0, .61, 1.21], [.036, .5, 1.62], [.11, .48, 1.44],
-        [.158, .39, 1.82], [.19, .26, 1.52], [.229, .17, 1.31]],
-  loss: [[0, .85, .56], [.119, .35, .69]],
+  crit: [
+    [0, 0.58, 1.8],
+    [0.05, 0.42, 2.13],
+  ],
 };
 const effects = new Map();
 function makeEffect(type) {
   const hits = impacts[type];
   const rate = audio.sampleRate;
-  const buffer = audio.createBuffer(1, Math.ceil((hits.at(-1)[0] + .11) * rate), rate);
+  const buffer = audio.createBuffer(
+    1,
+    Math.ceil((hits.at(-1)[0] + 0.11) * rate),
+    rate,
+  );
   const samples = buffer.getChannelData(0);
   for (const [time, strength, pitch] of hits) {
     const offset = Math.floor(time * rate);
-    const variation = pitch * (.95 + Math.random() * .1);
+    const variation = pitch * (0.95 + Math.random() * 0.1);
     // Inharmonic resonances decay independently, with a longer table thump.
     for (const [hz, level, decay] of [
-      [216, .23, .019], [488, .21, .012], [1093 * variation, .29, .007],
-      [1841 * variation, .21, .005], [3149 * variation, .15, .003],
+      [216, 0.23, 0.019],
+      [488, 0.21, 0.012],
+      [1093 * variation, 0.29, 0.007],
+      [1841 * variation, 0.21, 0.005],
+      [3149 * variation, 0.15, 0.003],
     ]) {
-      const step = 2 * Math.PI * hz / rate;
+      const step = (2 * Math.PI * hz) / rate;
       const damping = Math.exp(-1 / (rate * decay));
-      let amplitude = level * strength * .32;
-      for (let i = 0; i < rate * .1; i++) {
+      let amplitude = level * strength * 0.32;
+      for (let i = 0; i < rate * 0.1; i++) {
         samples[offset + i] += amplitude * Math.sin(i * step);
         amplitude *= damping;
       }
     }
     let noise = 0;
-    for (let i = 0; i < rate * .035; i++) {
-      noise = .6 * noise + .4 * (Math.random() * 2 - 1);
-      samples[offset + i] += strength * .28 * noise * Math.exp(-i / (rate * .005));
+    for (let i = 0; i < rate * 0.035; i++) {
+      noise = 0.6 * noise + 0.4 * (Math.random() * 2 - 1);
+      samples[offset + i] +=
+        strength * 0.28 * noise * Math.exp(-i / (rate * 0.005));
     }
   }
   return buffer;
 }
 
-export function sound(type, delay = 0) {
+// Keep rolls soft and compensate for the different recording levels.
+const levels = {
+  "dice-roll-1": 2.3,
+  "dice-roll-2": 1,
+  "dice-roll-3": 1,
+  "dice-roll-4": 1,
+  "round-won": 0.38,
+  "round-lost": 0.4,
+  "round-tie": 0.45,
+  "match-won": 0.46,
+  "match-lost": 0.27,
+};
+
+function loadClip(name, context) {
+  if (!effects.has(name)) {
+    const clip = fetch(new URL("./sfx/" + name + ".mp3", import.meta.url))
+      .then((response) => response.arrayBuffer())
+      .then((bytes) => context.decodeAudioData(bytes))
+      .catch(() => {
+        effects.delete(name);
+        return null;
+      });
+    effects.set(name, clip);
+  }
+  return effects.get(name);
+}
+
+export function rollClip(random = Math.random) {
+  return "dice-roll-" + (1 + Math.floor(random() * 4));
+}
+
+export async function sound(type, delay = 0) {
   if (!enabled) return;
   unlockAudio();
-  if (!audio) return;
+  const context = audio;
+  if (!context) return;
   try {
-    if (!effects.has(type)) effects.set(type, makeEffect(type));
-    const source = audio.createBufferSource();
-    source.buffer = effects.get(type);
-    source.playbackRate.value = .95 + Math.random() * .1;
-    source.connect(audio.destination);
-    source.start(audio.currentTime + delay);
+    const when = context.currentTime + delay;
+    const name = type === "roll" ? rollClip() : type;
+    if (impacts[name] && !effects.has(name))
+      effects.set(name, makeEffect(name));
+    const buffer = impacts[name]
+      ? effects.get(name)
+      : await loadClip(name, context);
+    if (!buffer || context !== audio || !enabled || document.hidden) return;
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    if (impacts[name]) source.playbackRate.value = 0.95 + Math.random() * 0.1;
+    const gain = context.createGain();
+    gain.gain.value = levels[name] ?? 1;
+    source.connect(gain).connect(context.destination);
+    source.start(when);
   } catch {}
 }
 
@@ -83,6 +132,22 @@ export function setSound(button, on) {
     '"/></svg>';
 }
 
+export function roundSounds(result, seat, winner, play = sound) {
+  play("roll");
+  if (result.players.some((p) => p.refund)) play("crit", 0.8);
+  const cue =
+    winner != null
+      ? winner === seat
+        ? "match-won"
+        : "match-lost"
+      : result.winner == null
+        ? "round-tie"
+        : result.winner === seat
+          ? "round-won"
+          : "round-lost";
+  play(cue, 1);
+}
+
 // A fresh view of a saved game or history is silent. A new reveal can
 // arrive via either player's submission or a poll while the table is open.
 export function matchSounds(previous, current, op, play) {
@@ -91,14 +156,10 @@ export function matchSounds(previous, current, op, play) {
   const { result, seat, phase, winner } = current;
   const rolled = result && result.round !== previous.result?.round;
   if (rolled) {
-    play("roll");
-    if (result.players.some((p) => p.refund)) play("crit", 0.55);
+    roundSounds(result, seat, winner, play);
+  } else if (phase === "over" && previous.phase !== "over" && winner != null) {
+    play(winner === seat ? "match-won" : "match-lost");
   } else if (op === "play" && phase !== "over") {
     play("pick");
-  }
-  if (phase === "over" && previous.phase !== "over" && winner != null) {
-    play(winner === seat ? "win" : "loss", rolled ? 0.74 : 0);
-  } else if (rolled && result.winner === seat) {
-    play("win", 0.74);
   }
 }

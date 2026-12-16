@@ -94,6 +94,13 @@ try {
   assert.deepEqual(await solo.locator("#human .locked:disabled").evaluateAll(
     buttons => buttons.map(b => b.dataset.d)), ["4", "8"]);
   assert.equal(await solo.inputValue("#pay"), "5");
+  const colors = await solo.evaluate(async () => {
+    const { netBadge } = await import("./art.js");
+    const arena = document.querySelector("#arena");
+    arena.innerHTML = [3, -3, 0].map(netBadge).join("");
+    return [...arena.querySelectorAll(".net-change")].map(el => getComputedStyle(el).color);
+  });
+  assert.deepEqual(colors, ["rgb(104, 239, 146)", "rgb(255, 121, 121)", "rgb(255, 255, 255)"]);
   await solo.close();
 
   let holdPoll;
@@ -273,7 +280,7 @@ try {
   await bob.click("[data-op=resign]");
   await bob.waitForSelector("text=Defeat");
   assert.match(await bob.innerText(".record"), /2 L/);
-  assert.ok(await bob.evaluate(() => window.effects.some(seconds => seconds > 0.5) && window.effects.some(seconds => seconds > 0.2 && seconds < 0.3)));
+  assert.ok(await bob.evaluate(() => window.effects.some(seconds => seconds > 0.5) && window.effects.some(seconds => seconds > 1.9)));
   await bob.tap("text=Return to lobby");
   await bob.waitForSelector("#find");
   console.log("local human and ranked computer browser tests passed");

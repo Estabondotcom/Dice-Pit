@@ -1,4 +1,4 @@
-import { sound, setSound } from "./sound.js";
+import { sound, setSound, roundSounds } from "./sound.js";
 import { dieStatus, refreshRack } from "./rack.js";
 import {
   defaults,
@@ -137,7 +137,7 @@ $("action").onclick = (e) => {
       if (h) {
         history.push(h);
         observe(model, h.players[0], g.r);
-        sound("roll");
+        roundSounds(h, 0, g.winner);
         if (g.winner !== null) {
           const s = (stats[prefs.ai] ??= { games: 0, wins: 0, rounds: 0 });
           s.games++;
@@ -145,9 +145,6 @@ $("action").onclick = (e) => {
           s.rounds += g.round;
           save("stats", stats);
         }
-        if (h.players.some((p) => p.refund)) sound("crit", 0.55);
-        if (g.winner === 1) sound("loss", 0.74);
-        else if (h.winner === 0 || g.winner === 0) sound("win", 0.74);
       } else sound("pick");
     }
     prepare();
@@ -210,7 +207,7 @@ function side(p, i) {
   );
 }
 const who = (i) => (i === 0 ? "You" : prefs.ai);
-const netGold = (p) => (p.net > 0 ? "+" : "") + p.net + " gold net";
+const netGold = (p) => netBadge(p.net);
 const outcome = (h) =>
   h.winner === null
     ? "Tie · " + h.carry + (h.gameWinner === null ? " carried" : " left in pot")

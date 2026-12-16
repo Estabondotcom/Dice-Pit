@@ -252,7 +252,7 @@ function replay(s) {
         (
           h,
         ) => `<details><summary>Round ${h.round} · ${h.winner === null ? "Tie" : "Won by " + name(h.winner)}</summary>
- ${h.players.map((p, i) => `${rolledHand(p, name(i))}<p>Initial ${p.initial} · Raise ${p.raise} · Refund ${p.refund}<br>Net ${p.net} · Balance ${p.gold}</p>`).join("")}
+ ${h.players.map((p, i) => `${rolledHand(p, name(i))}<p>Initial ${p.initial} · Raise ${p.raise} · Refund ${p.refund}<br>${netBadge(p.net)} · Balance ${p.gold}</p>`).join("")}
  ${playoffs(h, name)}<p>Pot ${h.gross} · Awarded ${h.award} · Remaining ${h.carry}</p></details>`,
       )
       .join("") || "<p>No completed rounds yet.</p>")

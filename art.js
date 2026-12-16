@@ -101,5 +101,5 @@ export function die(d, value = d) {
 export function netBadge(net) {
   const tone = net > 0 ? "gain" : net < 0 ? "loss" : "even";
   const amount = net > 0 ? "+" + net : String(net);
-  return `<div class="net-change ${tone}">${amount} gold net</div>`;
+  return `<span class="net-change ${tone}">${amount} gold net</span>`;
 }
