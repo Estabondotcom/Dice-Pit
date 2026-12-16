@@ -18,80 +18,82 @@ export function portrait(i) {
     '"><circle cx="32" cy="32" r="30" fill="#171414" stroke="#ae8956" stroke-width="2"/><path fill="currentColor" d="M9 49L17 41 14 36Q20 10 32 7Q46 11 50 36L47 41 55 49Q32 73 9 49"/><path fill="#101315" d="M18 36Q22 23 32 18Q43 24 46 36L32 51Z"/><path fill="#ffe5a6" d="M23 31l7 2-3 1ZM41 31l-7 2 3 1Z"/><path stroke="#edc988" fill="none" d="M15 37L32 52 49 37M20 32L32 18 44 32"/><path fill="#e4ba73" d="M32 47l4 5-4 6-4-6Z"/></svg>'
   );
 }
-// Outer silhouette, central face and edge connections
+// Each die has one numbered face. The remaining paths shade its visible sides.
 const shapes = {
-  4: [160, "50,4 97,88 3,88", "50,29 76,76 24,76", [0, 1, 2]],
-  6: [
-    209,
-    "50,3 93,21 93,77 50,97 7,77 7,21",
-    "18,26 82,26 82,76 18,76",
-    [0, 1, 2, 2, 3, 0],
-  ],
-  8: [274, "50,2 93,59 50,98 7,59", "50,16 85,65 15,65", [0, 1, 2, 2]],
-  10: [
-    350,
-    "50,2 95,40 80,73 50,98 20,73 5,40",
-    "50,15 89,47 50,77 11,47",
-    [0, 1, 1, 2, 3, 3],
-  ],
-  12: [
-    32,
-    "50,2 78,11 96,35 94,65 77,88 50,98 23,88 6,65 4,35 22,11",
-    "50,17 84,42 71,78 29,78 16,42",
-    [0, 0, 1, 1, 2, 2, 3, 3, 4, 4],
-  ],
-  20: [
-    188,
-    "50,2 92,25 92,75 50,98 8,75 8,25",
-    "50,15 84,69 16,69",
-    [0, 0, 1, 1, 2, 2],
-  ],
+  4: {
+    edge: "#a0ec9d",
+    label: [45, 73, 46],
+    faces: [
+      ["#196b24", "M52 7 97 76 87 92Z"],
+      ["#20972e", "M52 7 87 92 3 92Z"],
+    ],
+  },
+  6: {
+    edge: "#abd6ff",
+    label: [42, 72, 51],
+    faces: [
+      ["#518ff1", "M7 23 24 6 94 6 77 23Z"],
+      ["#063784", "M77 23 94 6 94 76 77 93Z"],
+      ["#104dbb", "M7 23H77V93H7Z"],
+    ],
+  },
+  8: {
+    edge: "#e0afff",
+    label: [50, 54, 37],
+    faces: [
+      ["#a554dc", "M50 3 4 52 15 62Z"],
+      ["#9243ce", "M50 3 96 52 85 62Z"],
+      ["#48156c", "M4 52 15 62 85 62 96 52 50 97Z"],
+      ["#7322a1", "M50 3 85 62 15 62Z"],
+    ],
+  },
+  10: {
+    edge: "#ffa0a6",
+    label: [50, 59, 34],
+    faces: [
+      ["#da5363", "M50 3 19 30 6 54 20 49Z"],
+      ["#bd394c", "M50 3 81 30 94 54 80 49Z"],
+      ["#881328", "M6 54 20 49 50 97 19 69Z"],
+      ["#741121", "M94 54 80 49 50 97 81 69Z"],
+      ["#a52232", "M50 3 80 49 50 97 20 49Z"],
+    ],
+  },
+  12: {
+    edge: "#ffe1a2",
+    label: [50, 61, 35],
+    faces: [
+      ["#f6ae40", "M50 3 76 11 67 25 33 25 24 11Z"],
+      ["#e38c1c", "M24 11 33 25 20 58 6 63 7 34Z"],
+      ["#e28b18", "M76 11 93 34 94 63 80 58 67 25Z"],
+      ["#bb5b05", "M6 63 20 58 50 80 50 96 22 87Z"],
+      ["#ad5004", "M94 63 78 87 50 96 50 80 80 58Z"],
+      ["#c86b06", "M33 25 67 25 80 58 50 80 20 58Z"],
+    ],
+  },
+  20: {
+    edge: "#94f6ef",
+    label: [50, 59, 27],
+    faces: [
+      ["#36d3c7", "M50 3 50 19 9 27Z M50 3 91 27 50 19Z"],
+      ["#10afa8", "M9 27 50 19 22 66Z M91 27 78 66 50 19Z"],
+      ["#059a97", "M9 27 22 66 9 74Z M91 27 91 74 78 66Z"],
+      ["#006b70", "M9 74 22 66 50 97Z M91 74 50 97 78 66Z"],
+      ["#00837f", "M22 66 78 66 50 97Z"],
+      ["#008f8c", "M50 19 78 66 22 66Z"],
+    ],
+  },
 };
-let serial = 0;
-export function die(d, label) {
-  const id = serial++;
-  const [h, outer, inner, map] = shapes[d],
-    a = outer.split(" "),
-    b = inner.split(" ");
-  const face = (points, l) =>
-    '<polygon points="' + points + '" fill="hsl(' + h + ",49%," + l + '%)"/>';
-  const facets = a
-    .map((pt, i) => {
-      const j = (i + 1) % a.length;
-      return (
-        face(
-          [pt, a[j], b[map[i]]].join(" "),
-          [58, 36, 22, 28, 45, 64, 40, 52, 61, 70][i],
-        ) +
-        (map[i] !== map[j]
-          ? face([a[j], b[map[i]], b[map[j]]].join(" "), i % 2 ? 31 : 48)
-          : "")
-      );
-    })
+export function die(d, value = d) {
+  const {
+    edge,
+    label: [x, y, size],
+    faces,
+  } = shapes[d];
+  const facets = faces
+    .map(([fill, path]) => `<path fill="${fill}" d="${path}"/>`)
     .join("");
-  return (
-    '<svg class="die" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="g' +
-    id +
-    '" x2=".45" y2="1"><stop stop-color="hsl(' +
-    h +
-    ',64%,53%)"/><stop offset="1" stop-color="hsl(' +
-    h +
-    ',65%,20%)"/></linearGradient></defs><g stroke="hsl(' +
-    h +
-    ',70%,79%)" stroke-width="1.25" stroke-linejoin="round">' +
-    facets +
-    '<polygon points="' +
-    inner +
-    '" fill="url(#g' +
-    id +
-    ')"/><polygon points="' +
-    outer +
-    '" fill="none" stroke-width="2"/></g><text x="50" y="' +
-    (d === 4 ? 69 : d === 8 || d === 20 ? 60 : 57) +
-    '" text-anchor="middle" font-size="' +
-    (String(label).length > 2 ? 22 : 26) +
-    '" font-weight="bold" fill="white">' +
-    label +
-    "</text></svg>"
-  );
+  return `<svg class="die" viewBox="0 0 100 100" aria-hidden="true">
+    <g stroke="${edge}" stroke-width="1.25" stroke-linejoin="round">${facets}</g>
+    <text x="${x}" y="${y}" text-anchor="middle" font-size="${size}" font-weight="bold" fill="white">${value}</text>
+  </svg>`;
 }

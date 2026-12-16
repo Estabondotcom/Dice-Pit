@@ -301,3 +301,17 @@ test("match limit takes precedence over simultaneous simulation cutoff", () => {
   assert.equal(rows.Unfinished,0);
   assert.equal(rows["Rounds played"],5);
 });
+
+import { die } from "./art.js";
+test("each die shows its size before rolling and one actual value after rolling", () => {
+  for (const d of dice) {
+    assert.match(die(d), new RegExp(">" + d + "</text>"));
+    for (let value = 1; value <= d; value++) {
+      const labels = [...die(d, value).matchAll(/<text[^>]*>(.*?)<\/text>/g)];
+      assert.deepEqual(
+        labels.map((m) => Number(m[1])),
+        [value],
+      );
+    }
+  }
+});

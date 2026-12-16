@@ -203,7 +203,7 @@ function side(p, i) {
           ", " +
           status +
           '">' +
-          die(d, "D" + d) +
+          die(d) +
           "<span>" +
           coin +
           g.r.cost[d] +

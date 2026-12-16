@@ -232,7 +232,7 @@ function rack(p, other) {
             : !other && selected.includes(d)
               ? "selected"
               : "";
-        return `<button data-d="${d}" class="${css}" ${other || cd || locked || state.waiting ? "disabled" : ""} aria-label="D${d} ${css}">${die(d, "D" + d)}<span>${coin}${state.r.cost[d]}${state.r.delay[d] ? " ◷" + state.r.delay[d] : ""}<small>${cd ? cd + " left" : locked ? "Locked" : css ? "Picked" : "Ready"}</small></span></button>`;
+        return `<button data-d="${d}" class="${css}" ${other || cd || locked || state.waiting ? "disabled" : ""} aria-label="D${d} ${css}">${die(d)}<span>${coin}${state.r.cost[d]}${state.r.delay[d] ? " ◷" + state.r.delay[d] : ""}<small>${cd ? cd + " left" : locked ? "Locked" : css ? "Picked" : "Ready"}</small></span></button>`;
       })
       .join("") +
     "</div>"

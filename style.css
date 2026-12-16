@@ -215,10 +215,7 @@ strong,
   margin: auto;
 }
 .die text {
-  font-family: Georgia;
-  paint-order: stroke;
-  stroke: #15111266;
-  stroke-width: 3px;
+  font-family: Georgia, "Times New Roman", serif;
 }
 .rack span {
   display: block;
