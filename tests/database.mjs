@@ -17,6 +17,12 @@ await db.exec(
 await db.exec(
   fs.readFileSync("supabase/migrations/202612160003_async_games.sql", "utf8"),
 );
+await db.exec(
+  fs.readFileSync(
+    "supabase/migrations/202612160004_player_directory.sql",
+    "utf8",
+  ),
+);
 const [a, b, c] = (
   await db.query(
     "insert into auth.users select gen_random_uuid(),i||'@example.org',now() from generate_series(1,3)i returning id",
@@ -73,7 +79,14 @@ const challenge = async (id, handle) =>
       x.phase === null && x.opponent.toLowerCase() === handle.toLowerCase(),
   ).room;
 await rpc(b, "away");
+const directory = (await rpc(a, "poll")).directory;
+assert.deepEqual(directory, [
+  { handle: "Chris", online: true },
+  { handle: "Bob", online: false },
+  { handle: "Test_handle", online: false },
+]);
 const room = await challenge(a, "bOb");
+assert.deepEqual((await rpc(a, "poll")).directory, directory);
 await assert.rejects(rpc(b, "challenge", "Alice"), /Already playing/);
 const second = await challenge(a, "Chris");
 assert.equal((await rpc(a, "poll")).games.length, 2);

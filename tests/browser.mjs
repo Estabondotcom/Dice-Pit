@@ -17,6 +17,12 @@ await db.exec(
 await db.exec(
   fs.readFileSync("supabase/migrations/202612160003_async_games.sql", "utf8"),
 );
+await db.exec(
+  fs.readFileSync(
+    "supabase/migrations/202612160004_player_directory.sql",
+    "utf8",
+  ),
+);
 const [a, b] = [crypto.randomUUID(), crypto.randomUUID()];
 await db.exec("set role authenticated");
 await assert.rejects(
@@ -134,7 +140,10 @@ try {
   }
   const alice = await player(a, "Alice"),
     bob = await player(b, "Bob");
+  await bob.click("[data-op=lobby]");
   await bob.click("[data-op=challenge]");
+  await bob.waitForSelector("text=Invite sent");
+  await bob.click("[data-op=leave]");
   await alice.click("[data-op=accept]");
   await bob.click("[data-op=open]");
   for (const p of [alice, bob]) {
@@ -142,6 +151,8 @@ try {
     await p.click("[data-op=play]");
     if (p === alice) {
       await alice.waitForSelector("text=Move saved");
+      await alice.click("[data-op=lobby]");
+      await alice.waitForSelector("text=Open game");
       await alice.click("[data-op=leave]");
       await alice.waitForSelector("text=Waiting for opponent");
     }

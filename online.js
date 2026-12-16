@@ -140,21 +140,46 @@ function row(s) {
  <div class="${turn ? "turn" : ""}">${status}</div>
  <small>${invite ? "" : "Round " + s.round + " · " + (done ? "" : s.phase + " · ")}${done ? dateLabel(s.changed) : "Until " + dateLabel(s.deadline)}</small></div><div>${action}</div></div>`;
 }
+let showDirectory = false;
+function directory(s) {
+  const current = new Map(
+    s.games.filter((g) => g.phase !== "over").map((g) => [g.opponent, g]),
+  );
+  const rows = s.directory.map(({ handle, online }) => {
+    const match = current.get(handle);
+    const action = !match
+      ? `<button data-op="challenge" data-handle="${handle}">Challenge</button>`
+      : match.phase
+        ? roomButton(match, "open", "Open game")
+        : match.seat
+          ? roomButton(match, "accept", "Accept", true)
+          : "<span>Invite sent</span>";
+    return `<div class="member"><div><strong>${handle}</strong><small class="${online ? "turn" : ""}">${online ? "Online" : "Offline"}</small></div>${action}</div>`;
+  });
+  return `<form id="find"><label>Challenge by username<input name="handle" placeholder="Online or offline" required pattern="[A-Za-z0-9_]{3,20}" autocomplete="off" autocapitalize="none" spellcheck="false"></label><button class="primary">Challenge</button></form>
+  <h3>All players · ${rows.length}</h3>
+  <p>Offline players will see your challenge when they return. Invitations last seven days.</p>
+  ${rows.join("") || "<p>No other players have registered yet.</p>"}`;
+}
 function lobby(s) {
   const active = s.games
     .filter((x) => x.phase && x.phase !== "over")
     .sort((a, b) => Number(a.waiting) - Number(b.waiting));
   const invites = s.games.filter((x) => !x.phase);
   const completed = s.games.filter((x) => x.phase === "over");
-  return `<h2>My games</h2><p>Welcome, ${s.me} · ${defaults.start} gold · ${defaults.roundLimit} rounds</p>
- <form id="find"><label>Challenge by username<input name="handle" placeholder="Online or offline" required pattern="[A-Za-z0-9_]{3,20}" autocomplete="off" autocapitalize="none" spellcheck="false"></label><button class="primary">Challenge</button></form>
+  const heading = `<div class="match-nav tabs">${button("leave", "My games", !showDirectory)}${button("lobby", "Lobby", showDirectory)}</div>
+  <p>Welcome, ${s.me} · ${defaults.start} gold · ${defaults.roundLimit} rounds</p>`;
+  if (showDirectory) return heading + directory(s);
+  return (
+    heading +
+    `
  ${invites.length ? "<h3>Challenges</h3>" + invites.map(row).join("") : ""}
  <h3>In play · ${active.length}</h3>
  ${active.map(row).join("") || "<p>Challenge a friend to start a game. You can play at different times.</p>"}
  <p>Invites last 7 days. After 7 days without a move, the player who submitted wins. If neither moved, the game ends in a draw.</p>
  ${completed.length ? '<details id="past"><summary>Match history · ' + completed.length + "</summary>" + completed.map(row).join("") + "</details>" : ""}
- <h3>Available now</h3>
- ${s.players.map((handle) => `<div class="member"><strong>${handle}</strong><button data-op="challenge" data-handle="${handle}">Challenge</button></div>`).join("") || "<p>No other players online.</p>"}`;
+`
+  );
 }
 function replay(s) {
   const name = (i) => (i === s.seat ? "You" : s.opponent);
@@ -262,6 +287,7 @@ function renderMatch(s) {
   page.innerHTML =
     '<div class="match-nav">' +
     button("leave", "My games") +
+    button("lobby", "Lobby") +
     button("history", "Round history") +
     "</div>" +
     player(other, opponent, 1) +
@@ -333,7 +359,8 @@ async function sync(op = "poll", fields = {}) {
   } else {
     page.innerHTML = lobby(s);
     if (past && $("past")) $("past").open = true;
-    if (search && op === "poll") $("find").elements.handle.value = search;
+    if (search && op === "poll" && $("find"))
+      $("find").elements.handle.value = search;
   }
 }
 async function run(fn) {
@@ -367,6 +394,14 @@ page.onclick = (e) => {
       mode = "online";
       renderMatch(state);
       return sync();
+    }
+    if (op === "lobby" || op === "leave") {
+      showDirectory = op === "lobby";
+      if (!state.room) {
+        page.innerHTML = lobby(state);
+        return sync();
+      }
+      return sync("leave");
     }
     if (op === "open") return sync("poll", { room });
     if (room) return sync(op, { room });
