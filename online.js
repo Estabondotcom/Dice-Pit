@@ -172,7 +172,7 @@ function row(s) {
  <div class="${turn ? "turn" : ""}">${status}${deltaLabel(s.delta)}</div>
  <small>${invite ? "" : "Round " + s.round + " · " + (done ? "" : s.phase + " · ")}${done ? dateLabel(s.changed) : "Until " + dateLabel(s.deadline)}</small></div><div>${action}</div></div>`;
 }
-let showDirectory = false;
+let showDirectory = true;
 function directory(s) {
   const current = new Map(
     s.games
@@ -341,7 +341,7 @@ function renderMatch(s) {
   page.innerHTML =
     '<div class="match-nav">' +
     button("leave", "My games") +
-    button("lobby", "Lobby") +
+    (ended ? "" : button("lobby", "Lobby")) +
     button("history", "Round history") +
     "</div>" +
     player(other, opponent, 1) +
@@ -353,7 +353,7 @@ function renderMatch(s) {
     player(self, s.me, 0) +
     (playing ? rack(self, false) : "") +
     controls +
-    (ended ? deltaLabel(s.delta) + recordLine(s.record) : "") +
+    (ended ? deltaLabel(s.delta) + recordLine(s.record) + button("lobby", "Return to lobby", true) : "") +
     (!ended
       ? "<p>" +
         (reviewing
@@ -559,7 +559,7 @@ async function init() {
     document.addEventListener("visibilitychange", () => refresh(true));
   } catch {
     page.innerHTML =
-      '<h2>Tavern offline</h2><p>Online matches are unavailable. Your solo game is still available.</p><a href="./">Play solo</a>';
+      '<h2>Tavern offline</h2><p>Online matches are unavailable. Your solo game is still available.</p><a href="./solo.html">Play solo</a>';
   }
 }
 let lastPoll = 0;

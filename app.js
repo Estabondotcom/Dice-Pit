@@ -145,9 +145,9 @@ $("action").onclick = (e) => {
           s.rounds += g.round;
           save("stats", stats);
         }
-        if (h.players.some((p) => p.refund)) sound("crit", 0.2);
-        if (g.winner === 1) sound("loss", 0.4);
-        else if (h.winner === 0 || g.winner === 0) sound("win", 0.4);
+        if (h.players.some((p) => p.refund)) sound("crit", 0.55);
+        if (g.winner === 1) sound("loss", 0.74);
+        else if (h.winner === 0 || g.winner === 0) sound("win", 0.74);
       } else sound("pick");
     }
     prepare();

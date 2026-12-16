@@ -86,7 +86,7 @@ try {
   });
   await solo.route("http://localhost/**", route =>
     route.fulfill({ path: process.cwd() + new URL(route.request().url()).pathname }));
-  await solo.goto("http://localhost/index.html");
+  await solo.goto("http://localhost/solo.html");
   for (const d of [4, 6, 8, 6]) await solo.tap(`#human [data-d="${d}"]`);
   assert.equal(await solo.inputValue("#pay"), "6");
   await solo.tap("#action");
@@ -101,10 +101,10 @@ try {
     const p = await browser.newPage({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 812 } });
     p.setDefaultTimeout(12500);
     await p.addInitScript(() => {
-      window.notes = [];
-      const start = OscillatorNode.prototype.start;
-      OscillatorNode.prototype.start = function (...args) {
-        window.notes.push(this.frequency.value);
+      window.effects = [];
+      const start = AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start = function (...args) {
+        window.effects.push(this.buffer.duration);
         return start.apply(this, args);
       };
     });
@@ -160,7 +160,7 @@ try {
         json: await result.json(),
       });
     });
-    await p.goto("http://localhost/online.html");
+    await p.goto("http://localhost/" + (id === a ? "index.html" : "online.html"));
     assert.equal(await p.locator("[name=email]").count(), 0);
     await p.click('[data-op="register"]');
     await p.fill("[name=identity]", handle);
@@ -175,7 +175,7 @@ try {
     bob = await player(b, "Bob");
   await bob.click("#mute");
   assert.equal(await bob.getAttribute("#mute", "aria-label"), "Enable sound");
-  await bob.click("[data-op=lobby]");
+  await bob.waitForSelector("#find");
   await bob.click("[data-op=challenge]");
   await bob.waitForSelector("text=Invite sent");
   await bob.click("[data-op=leave]");
@@ -222,10 +222,10 @@ try {
     assert.doesNotMatch(await p.innerText("#online"), /current pot|summon dice/i);
     assert.equal(await p.locator("[data-d]").count(),0);
   }
-  assert.ok(await alice.evaluate(() => window.notes.includes(160)));
-  assert.deepEqual(await bob.evaluate(() => window.notes), []);
+  assert.ok(await alice.evaluate(() => window.effects.some(seconds => seconds > 0.5)));
+  assert.deepEqual(await bob.evaluate(() => window.effects), []);
   await bob.click("#mute");
-  assert.ok(await bob.evaluate(() => window.notes.includes(440)));
+  assert.ok(await bob.evaluate(() => window.effects.some(seconds => seconds < 0.15)));
   const faces = (page) =>
     page.locator("#arena .roll svg.die text").allTextContents();
   const values = await faces(alice);
@@ -254,7 +254,8 @@ try {
   await bob.click("#past summary");
   await bob.click("text=Review");
   await bob.waitForSelector("text=By surrender");
-  await bob.click("[data-op=lobby]");
+  await bob.tap("text=Return to lobby");
+  await bob.waitForSelector("#find");
   await bob.click("[data-op=computer]");
   await bob.waitForSelector(".bot-label");
   const identity = await bob.innerText(".bot-label");
@@ -272,7 +273,9 @@ try {
   await bob.click("[data-op=resign]");
   await bob.waitForSelector("text=Defeat");
   assert.match(await bob.innerText(".record"), /2 L/);
-  assert.ok(await bob.evaluate(() => window.notes.includes(160) && window.notes.includes(294)));
+  assert.ok(await bob.evaluate(() => window.effects.some(seconds => seconds > 0.5) && window.effects.some(seconds => seconds > 0.2 && seconds < 0.3)));
+  await bob.tap("text=Return to lobby");
+  await bob.waitForSelector("#find");
   console.log("local human and ranked computer browser tests passed");
 } finally {
   await browser.close();

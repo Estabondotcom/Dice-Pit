@@ -8,30 +8,64 @@ export function unlockAudio() {
   } catch {}
 }
 
+// Each impact excites the low wooden table and the harder edges of a die.
+// Short noise bursts soften the attack. Uneven bounce spacing avoids a beat.
+const impacts = {
+  // [seconds, strength, relative pitch]
+  pick: [[0, .85, 1], [.021, .23, 1.34]],
+  roll: [
+    [0, .6, .86], [.029, .46, 1.2], [.084, .56, .94],
+    [.142, .42, 1.33], [.185, .45, .81], [.22, .34, 1.17],
+    [.302, .34, .93], [.335, .24, 1.19], [.391, .29, .9],
+    [.455, .22, 1.08], [.504, .15, .97], [.538, .09, 1.13],
+  ],
+  crit: [[0, .58, 1.8], [.05, .42, 2.13]],
+  win: [[0, .61, 1.21], [.036, .5, 1.62], [.11, .48, 1.44],
+        [.158, .39, 1.82], [.19, .26, 1.52], [.229, .17, 1.31]],
+  loss: [[0, .85, .56], [.119, .35, .69]],
+};
+const effects = new Map();
+function makeEffect(type) {
+  const hits = impacts[type];
+  const rate = audio.sampleRate;
+  const buffer = audio.createBuffer(1, Math.ceil((hits.at(-1)[0] + .11) * rate), rate);
+  const samples = buffer.getChannelData(0);
+  for (const [time, strength, pitch] of hits) {
+    const offset = Math.floor(time * rate);
+    const variation = pitch * (.95 + Math.random() * .1);
+    // Inharmonic resonances decay independently, with a longer table thump.
+    for (const [hz, level, decay] of [
+      [216, .23, .019], [488, .21, .012], [1093 * variation, .29, .007],
+      [1841 * variation, .21, .005], [3149 * variation, .15, .003],
+    ]) {
+      const step = 2 * Math.PI * hz / rate;
+      const damping = Math.exp(-1 / (rate * decay));
+      let amplitude = level * strength * .32;
+      for (let i = 0; i < rate * .1; i++) {
+        samples[offset + i] += amplitude * Math.sin(i * step);
+        amplitude *= damping;
+      }
+    }
+    let noise = 0;
+    for (let i = 0; i < rate * .035; i++) {
+      noise = .6 * noise + .4 * (Math.random() * 2 - 1);
+      samples[offset + i] += strength * .28 * noise * Math.exp(-i / (rate * .005));
+    }
+  }
+  return buffer;
+}
+
 export function sound(type, delay = 0) {
   if (!enabled) return;
   unlockAudio();
   if (!audio) return;
   try {
-    const notes = {
-      pick: [440, 660],
-      roll: [160, 90, 130, 80],
-      crit: [990, 1320],
-      win: [392, 494, 587, 784],
-      loss: [294, 220, 147],
-    };
-    notes[type].forEach((freq, i) => {
-      const o = audio.createOscillator(),
-        gain = audio.createGain(),
-        t = audio.currentTime + delay + i * 0.075;
-      o.type = "triangle";
-      o.frequency.value = freq;
-      gain.gain.setValueAtTime(0.11, t);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.17);
-      o.connect(gain).connect(audio.destination);
-      o.start(t);
-      o.stop(t + 0.18);
-    });
+    if (!effects.has(type)) effects.set(type, makeEffect(type));
+    const source = audio.createBufferSource();
+    source.buffer = effects.get(type);
+    source.playbackRate.value = .95 + Math.random() * .1;
+    source.connect(audio.destination);
+    source.start(audio.currentTime + delay);
   } catch {}
 }
 
@@ -58,13 +92,13 @@ export function matchSounds(previous, current, op, play) {
   const rolled = result && result.round !== previous.result?.round;
   if (rolled) {
     play("roll");
-    if (result.players.some((p) => p.refund)) play("crit", 0.2);
+    if (result.players.some((p) => p.refund)) play("crit", 0.55);
   } else if (op === "play" && phase !== "over") {
     play("pick");
   }
   if (phase === "over" && previous.phase !== "over" && winner != null) {
-    play(winner === seat ? "win" : "loss", rolled ? 0.4 : 0);
+    play(winner === seat ? "win" : "loss", rolled ? 0.74 : 0);
   } else if (rolled && result.winner === seat) {
-    play("win", 0.4);
+    play("win", 0.74);
   }
 }

@@ -1,6 +1,6 @@
 # Dice Pit online preview
 
-The solo game stays independent. Open [the separate tavern](https://estabondotcom.github.io/Dice-Pit/online.html). The database migration and Tavern function are deployed. Players register with a unique username and password. A recovery email is optional. Supabase password authentication requires an internal identifier, so players who skip recovery get a random address under the reserved .invalid domain. No mail can reach it. The database reserves the username during signup. Players without a recovery address cannot reset a forgotten password. The page checks the service before showing account fields.
+Open [the multiplayer lobby](https://estabondotcom.github.io/Dice-Pit/). The original online.html address remains available for bookmarks and password recovery. The database migration and Tavern function are deployed. Players register with a unique username and password. A recovery email is optional. Supabase password authentication requires an internal identifier, so players who skip recovery get a random address under the reserved .invalid domain. No mail can reach it. The database reserves the username during signup. Players without a recovery address cannot reset a forgotten password. The page checks the service before showing account fields.
 
 ## Supabase activation
 

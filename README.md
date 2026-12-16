@@ -1,8 +1,8 @@
 # Dice Pit 1.1
 
-A two-player tavern dice game against a local computer opponent. All gold is fictional. No build, dependencies, accounts or application server are needed for players.
+Dice Pit opens in the multiplayer lobby after sign-in. Choose [Solo game](https://estabondotcom.github.io/Dice-Pit/solo.html) to play against a local computer without an account. All gold is fictional.
 
-[Play ranked matches against people or named computer opponents](https://estabondotcom.github.io/Dice-Pit/online.html) with a username and password. Email is optional for password recovery. See [multiplayer setup](MULTIPLAYER.md) for email requirements and test instructions.
+[Play ranked matches against people or named computer opponents](https://estabondotcom.github.io/Dice-Pit/) with a username and password. Email is optional for password recovery. See [multiplayer setup](MULTIPLAYER.md) for email requirements and test instructions.
 
 ## Publish on GitHub Pages
 
