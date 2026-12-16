@@ -9,7 +9,7 @@ import {
 } from "./config.js";
 import { game, commit, view, next, minimum } from "./engine.js";
 import { choose, observe } from "./ai.js";
-import { die, coin, portrait, pile } from "./art.js";
+import { die, coin, portrait, pile, netBadge } from "./art.js";
 const $ = (id) => document.getElementById(id);
 const html = (id, s) => ($(id).innerHTML = s);
 function read(key, fallback) {
@@ -282,12 +282,13 @@ function render() {
                   .join("") +
                 "<strong>= " +
                 p.total +
-                "</strong></div>"
+                "</strong></div>" +
+                netBadge(p.net)
               );
             })
             .join("") +
           "</div><div>" +
-          outcome(h) +
+          (h.winner === null ? "Round tied" : "Round won by " + who(h.winner)) +
           duels(h) +
           "</div>",
   );
@@ -295,7 +296,7 @@ function render() {
   $("action").textContent = {
     summon: "Summon dice",
     raise: "Confirm raise",
-    result: "Next round",
+    result: "Next Round",
     over: "New game",
   }[g.phase];
   if (playing) update();
@@ -306,7 +307,7 @@ function render() {
           (h.tiebreak.length ? "D20 tiebreak" : "Most gold") +
           " · " + h.players.map(p => p.gold).join(" vs ")
         : g.winner === null
-        ? "Cooldowns shown for next round. Pot remaining · " + g.pot
+        ? "Cooldowns shown for next round."
         : (g.winner ? "Defeat" : "Victory") +
             " · " +
             g.players

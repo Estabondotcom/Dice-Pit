@@ -1,6 +1,6 @@
 import { dieStatus } from "./rack.js";
 import { AuthClient } from "./vendor/auth.js";
-import { die, coin, portrait } from "./art.js";
+import { die, coin, portrait, netBadge } from "./art.js";
 import { dice, price, defaults } from "./config.js";
 import { minimum } from "./engine.js";
 
@@ -256,16 +256,25 @@ function rack(p, other) {
     "</div>"
   );
 }
+// The server already accepts next-round moves. Each seat dismisses its
+// own reveal independently, even if the opponent has already moved.
+const reviewed = new Map();
+const reviewKey = s => s.room + "/" + s.seat;
 function renderMatch(s) {
   const { seat, self, other, opponent, phase, result, waiting } = s;
   const ended = phase === "over",
-    playing = !ended && phase !== "result";
+    reviewing = phase === "summon" && !waiting && result &&
+      reviewed.get(reviewKey(s)) !== result.round,
+    playing = !ended && !reviewing && phase !== "result";
+  const shownRound = reviewing ? result.round : s.round;
+  $("phase").textContent = "Round " + shownRound + " / " + s.r.roundLimit +
+    " · " + (reviewing ? "Results" : phase);
   const player = (p, label, i) =>
-    `<strong>${portrait(i)}${label} · ${coin}${p.gold}</strong> · Paid ${p.initial + (p.raise || 0)}`;
+    `<strong>${portrait(i)}${label} · ${coin}${p.gold}</strong>${playing ? " · Paid " + (p.initial + (p.raise || 0)) : ""}`;
   const label = (i) => (i === seat ? "You" : opponent);
   let center = "Pot · " + s.pot + " gold",
     controls = "";
-  if (result && (ended || phase === "summon")) {
+  if (result && (ended || reviewing || phase === "result")) {
     center =
       "<div>Round " +
       result.round +
@@ -273,13 +282,12 @@ function renderMatch(s) {
       [1 - seat, seat]
         .map((i) => {
           const p = result.players[i];
-          return `<div>${rolledHand(p, label(i))}<small>${p.net > 0 ? "+" : ""}${p.net} gold net</small></div>`;
+          return `<div>${rolledHand(p, label(i))}${netBadge(p.net)}</div>`;
         })
         .join("") +
       (result.winner === null
-        ? "Tie · " + result.carry + " in pot"
+        ? "Round tied"
         : "Round won by " + label(result.winner));
-    if (!ended) center += "<div>Current pot · " + s.pot + "</div>";
     center += playoffs(result, label);
   }
   if (ended)
@@ -294,6 +302,8 @@ function renderMatch(s) {
           : result?.atLimit
             ? "Round limit"
             : "Elimination");
+  else if (reviewing)
+    controls = '<div class="next-round">' + button("next", "Next Round", true) + "</div>";
   else if (waiting)
     controls =
       "<p>Locked in · Waiting for " +
@@ -328,7 +338,9 @@ function renderMatch(s) {
     (ended ? deltaLabel(s.delta) + recordLine(s.record) : "") +
     (!ended
       ? "<p>" +
-        (waiting
+        (reviewing
+          ? "Round " + s.round + " is ready."
+          : waiting
           ? "Move saved. You can leave and return later."
           : s.ready
             ? "Your opponent has moved."
@@ -420,6 +432,11 @@ page.onclick = (e) => {
   if (!b || b.disabled || busy) return;
   run(async () => {
     const { op, handle, d, room } = b.dataset;
+    if (op === "next") {
+      reviewed.set(reviewKey(state), state.result.round);
+      renderMatch(state);
+      return;
+    }
     if (op === "closeHistory") {
       mode = "online";
       renderMatch(state);

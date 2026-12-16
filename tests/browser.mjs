@@ -171,12 +171,22 @@ try {
   }
   await alice.waitForSelector("text=Round 1 · Results");
   await bob.waitForSelector("text=Round 1 · Results");
+  for (const p of [alice,bob]) {
+    assert.equal(await p.locator("#arena .net-change").count(),2);
+    assert.doesNotMatch(await p.innerText("#online"), /current pot|summon dice/i);
+    assert.equal(await p.locator("[data-d]").count(),0);
+  }
   const faces = (page) =>
     page.locator("#arena .roll svg.die text").allTextContents();
   const values = await faces(alice);
   assert.equal(values.length, 2);
   assert.ok(values.every((value) => /^[1-4]$/.test(value)));
   assert.deepEqual(await faces(bob), [...values].reverse());
+  await alice.click("[data-op=next]");
+  await alice.click('[data-d="6"]:enabled');
+  await alice.click("[data-op=play]");
+  await alice.waitForSelector("text=Move saved");
+  await bob.waitForSelector("text=Next Round");
   await bob.click("[data-op=history]");
   await bob.click("summary");
   await bob.waitForSelector("details .roll svg.die");
@@ -185,6 +195,8 @@ try {
     values,
   );
   await bob.click("[data-op=closeHistory]");
+  await bob.click("[data-op=next]");
+  await bob.waitForSelector("text=Summon dice");
   bob.on("dialog", (d) => d.accept());
   await bob.click("[data-op=resign]");
   await bob.waitForSelector("text=Defeat");
@@ -205,6 +217,8 @@ try {
   assert.equal(await bob.innerText(".bot-label"), identity);
   await bob.click("text=Confirm raise");
   await bob.waitForSelector("text=Round 1 · Results");
+  await bob.click("[data-op=next]");
+  await bob.waitForSelector("text=Summon dice");
   await bob.click("[data-op=resign]");
   await bob.waitForSelector("text=Defeat");
   assert.match(await bob.innerText(".record"), /2 L/);

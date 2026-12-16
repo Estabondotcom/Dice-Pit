@@ -97,3 +97,9 @@ export function die(d, value = d) {
     <text x="${x}" y="${y}" text-anchor="middle" font-size="${size}" font-weight="bold" fill="white">${value}</text>
   </svg>`;
 }
+
+export function netBadge(net) {
+  const tone = net > 0 ? "gain" : net < 0 ? "loss" : "even";
+  const amount = net > 0 ? "+" + net : String(net);
+  return `<div class="net-change ${tone}">${amount} gold net</div>`;
+}
