@@ -591,3 +591,15 @@ a {
 .cooldowns td:last-child, .cooldowns th:last-child {
   text-align: right;
 }
+.tavern-link {
+  display: inline-block;
+  margin: 12px 0 24px;
+  padding: 12px 18px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #17120feb;
+  text-decoration: none;
+}
+.tavern-link:hover {
+  border-color: var(--gold);
+}

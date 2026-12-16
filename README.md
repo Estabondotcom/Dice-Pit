@@ -1,7 +1,8 @@
 # Dice Pit 1.1
 
 A two-player tavern dice game against a local computer opponent. All gold is fictional. No build, dependencies, accounts or application server are needed for players.
-The separate [multiplayer preview](MULTIPLAYER.md) requires Supabase setup.
+
+[Play the casual multiplayer preview](https://estabondotcom.github.io/Dice-Pit/online.html) using a confirmed account. See [multiplayer setup](MULTIPLAYER.md) for email requirements and test instructions.
 
 ## Publish on GitHub Pages
 
