@@ -65,3 +65,7 @@ Of 2,100 games per preset, 1 went unfinished under 1.0 and 39 under 1.1. The CSV
 - config.js defines defaults and bounds. engine.js validates both additive actions before applying either. Rolls use an injectable uniform random source, defaulting to Math.random. Client-side secrecy applies to the interface and AI data flow. Developer tools can inspect the local process.
 - ai.js receives a copied legal view and a summary learned only from settled rounds. Random samples legal hands. Aggressive favors expected total and Conservative penalizes spend. Tactical weights plausible opposing hands and estimates win probability from roll means and variances using a logistic approximation. It scores pot value, expected refunds, elimination risk and future availability. Deceiver sometimes banks credit or sacrifices a round. Adaptive weights predictions with match history. These are heuristic opponents, with no guarantee of optimal play.
 - app.js controls play and settings. art.js draws SVG dice. The generated tavern background is bundled locally. simulation.js aggregates batches through worker.js. game.test.js covers deterministic scenarios and seeded AI matchups.
+
+### Music
+
+Use ♫ in solo or online play to turn music on and adjust its volume independently of sound effects. Music starts off with volume set to 25%. Both pages remember your preferences in this browser. After reloading, interact with the page to resume music. The six tracks shuffle with a five-second crossfade and pause while the page is hidden. Playback starts a fresh shuffle when switching pages.

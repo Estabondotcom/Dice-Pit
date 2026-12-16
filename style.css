@@ -642,3 +642,22 @@ a {
   padding: 14px;
   font-size: 18px;
 }
+
+#music-panel {
+  width: min(340px, 94%);
+  accent-color: #b68144;
+}
+#music-panel form {
+  text-align: right;
+}
+#music-panel input[type="range"] {
+  width: 65%;
+}
+@media (max-width: 350px) {
+  nav button {
+    padding-inline: 4px;
+  }
+  nav button[aria-label] {
+    width: 36px;
+  }
+}
