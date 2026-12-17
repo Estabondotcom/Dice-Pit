@@ -128,3 +128,30 @@ test("the four roll recordings have equal selection ranges", () => {
     }
   }
 });
+
+test("a full initial hand commits a pass and the rival pays exactly after credit", () => {
+  const board = fresh();
+  play(board, 0, action("summon", [4, 6, 8], 12));
+  const hidden = visible({ seat: 1, board });
+  assert.equal(hidden.other.initial, 0);
+  assert.equal(hidden.other.gold, 50);
+  assert.equal(hidden.pot, 0);
+  play(board, 1, action("summon", [4], 8));
+  assert.equal(board.g.phase, "raise");
+  assert.ok(visible({ seat: 0, board }).waiting);
+  assert.equal(visible({ seat: 1, board }).other.initial, 12);
+  for (const invalid of [action("raise", [], 1), action("raise", [20], 5)])
+    assert.throws(() => play(board, 1, invalid));
+  play(board, 1, action("raise", [20], 4));
+  assert.equal(board.result.gross, 24);
+  assert.deepEqual(board.result.players.map(p => p.raise), [0, 4]);
+});
+
+test("two full hands resolve exactly once with no raise input", () => {
+  const board = fresh();
+  for (const i of [1, 0]) play(board, i, action("summon", [4, 6, 8], 9), () => 0);
+  assert.equal(board.result.round, 1);
+  assert.equal(board.g.round, 2);
+  assert.equal(board.g.pot, 18);
+  assert.throws(() => play(board, 0, action("raise", [], 0)));
+});

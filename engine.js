@@ -39,12 +39,13 @@ export function validateAction({ r, phase }, p, { add, pay }) {
     "Die unavailable or already committed.",
   );
   const min = minimum(r, p, add);
+  const max = phase === "summon" && r.extra ? p.gold : min;
   check(
     Number.isInteger(pay) &&
       pay >= min &&
-      pay <= p.gold &&
-      (r.extra || pay === min),
-    "Enter whole gold from " + min + " to " + (r.extra ? p.gold : min) + ".",
+      pay <= p.gold && pay <= max,
+    phase === "raise" ? "Pay exactly the cost left after credit." :
+      "Enter whole gold from " + min + " to " + max + ".",
   );
 }
 export function commit(g, phase, actions, rng = Math.random) {

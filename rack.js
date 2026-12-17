@@ -7,6 +7,8 @@ export function dieStatus(rules, player, d, selected, locked, editable) {
   if (locked) return { css: "locked", status: "Locked", disabled: true };
   if (editable && selected.includes(d))
     return { css: "selected", status: "Picked", disabled: false };
+  if (editable && player.dice.length >= rules.max)
+    return { css: "", status: "Full", disabled: true };
   if (editable && minimum(rules, player, [...selected, d]) > player.gold)
     return { css: "costly", status: "Too costly", disabled: true };
   return { css: "", status: "Ready", disabled: !editable };

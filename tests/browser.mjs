@@ -97,6 +97,8 @@ try {
   assert.deepEqual(await solo.locator("#human .locked:disabled").evaluateAll(
     buttons => buttons.map(b => b.dataset.d)), ["4", "8"]);
   assert.equal(await solo.inputValue("#pay"), "5");
+  assert.equal(await solo.isEditable("#pay"), false);
+  assert.equal(await solo.isVisible("#plus"), false);
   await solo.tap("#action");
   await solo.waitForSelector('[data-phase="fight"]');
   assert.equal(await solo.locator("#arena .roll").count(), 0);
@@ -104,6 +106,11 @@ try {
   assert.equal(await solo.locator(".phase-veil").count(), 0);
   await solo.tap("#action");
   await solo.waitForSelector('[data-phase="summon"]');
+  for (const d of [4, 6, 8]) await solo.tap(`#human [data-d="${d}"]`);
+  await solo.tap("#action");
+  await solo.waitForSelector("#action.committed:disabled");
+  await solo.waitForSelector('[data-phase="fight"]');
+  await solo.waitForSelector("#arena .roll");
   const colors = await solo.evaluate(async () => {
     const { netBadge } = await import("./art.js");
     const arena = document.querySelector("#arena");
@@ -230,6 +237,7 @@ try {
   await alice.click("[data-op=open]");
   for (const p of [bob, alice]) {
     await p.waitForSelector("text=Confirm raise");
+    assert.equal(await p.isEditable("#amount"), false);
     assert.equal(await p.locator('#my-rack [data-d="4"].locked:disabled').count(), 1);
     assert.equal(await p.innerText("#dice-cost"), "2");
     await p.click("[data-op=play]");
@@ -252,7 +260,7 @@ try {
   assert.ok(values.every((value) => /^[1-4]$/.test(value)));
   assert.deepEqual(await faces(bob), [...values].reverse());
   await alice.click("[data-op=next]");
-  await alice.click('[data-d="6"]:enabled');
+  for (const d of [4, 6, 8]) await alice.tap(`#my-rack [data-d="${d}"]`);
   await alice.click("[data-op=play]");
   await alice.waitForSelector("text=Move saved");
   await bob.waitForSelector("text=Next Round");
@@ -266,6 +274,13 @@ try {
   await bob.click("[data-op=closeHistory]");
   await bob.click("[data-op=next]");
   await bob.waitForSelector("text=Summon dice");
+  await alice.waitForSelector(".committed:disabled");
+  for (const d of [4, 6, 8]) await bob.tap(`#my-rack [data-d="${d}"]`);
+  await bob.tap("[data-op=play]");
+  await bob.waitForSelector('[data-phase="raise"]');
+  await bob.waitForSelector(".committed:disabled");
+  await bob.waitForSelector('[data-phase="fight"]');
+  await bob.waitForSelector("text=Round 2 · Results");
   bob.on("dialog", (d) => d.accept());
   await bob.click("[data-op=resign]");
   await bob.waitForSelector("text=Defeat");

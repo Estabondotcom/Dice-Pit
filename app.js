@@ -61,12 +61,18 @@ function reset() {
   model = {};
   prepare();
 }
-function prepare() {
+const full = () => g.phase === "raise" && me().dice.length === g.r.max;
+async function prepare() {
   selected = [];
   $("pay").value = 0;
   if (active()) plan = choose(prefs.ai, view(g, 1), model);
   render();
-  if (active()) phaseBanner(g.phase, g.round, prefs);
+  const current = g;
+  if (active()) await phaseBanner(g.phase, g.round, prefs);
+  if (current === g && full()) {
+    if (!prefs.fast) await new Promise(resolve => setTimeout(resolve, 900 / prefs.speed));
+    if (current === g && full()) advance();
+  }
 }
 function select(d) {
   const old = min(),
@@ -81,7 +87,7 @@ function select(d) {
       return hint("Not enough gold or credit.");
     selected.push(d);
   }
-  if (!g.r.extra || +$("pay").value <= old || +$("pay").value < min())
+  if (g.phase === "raise" || !g.r.extra || +$("pay").value <= old || +$("pay").value < min())
     $("pay").value = min();
   sound("pick");
   refreshRack($("human"), g.r, p, selected);
@@ -101,12 +107,15 @@ function update() {
       Math.max(0, (pay || 0) + p.credit - price(g.r, selected)) +
       "</b></div>",
   );
+  const raising = g.phase === "raise";
+  $("minus").hidden = $("plus").hidden = raising;
   $("minus").disabled = pay <= min() || !g.r.extra;
   $("plus").disabled = pay >= p.gold || !g.r.extra;
-  $("pay").readOnly = !g.r.extra;
+  $("pay-label").textContent = raising ? "Gold due" : "Commit gold";
+  $("pay").readOnly = raising || !g.r.extra;
   hint(
     g.phase === "raise"
-      ? "Locked dice stay in play. Confirm with zero gold to pass or use credit."
+      ? full() ? "All dice committed. Waiting for your opponent…" : "Credit is used first. Pay only the difference or confirm without adding dice."
       : g.r.extra
         ? "Commit extra gold to bluff or spend it as credit during the raise."
         : "Commit the exact cost of your dice.",
@@ -126,8 +135,10 @@ for (const [id, n] of [
     );
     update();
   };
-$("action").onclick = async (e) => {
-  if (e.detail > 1 || document.querySelector(".phase-veil")) return;
+$("action").onclick = (e) => {
+  if (e.detail <= 1 && !document.querySelector(".phase-veil")) advance();
+};
+async function advance() {
   try {
     if (g.phase === "over") return reset();
     if (g.phase === "result") next(g);
@@ -155,7 +166,7 @@ $("action").onclick = async (e) => {
   } catch (e) {
     hint(e.message);
   }
-};
+}
 function side(p, i) {
   const label = i ? prefs.ai : "You";
   return (
@@ -169,8 +180,8 @@ function side(p, i) {
     '<div class="bank">' +
     coin +
     p.gold +
-    "<small>In pot · " +
-    (p.initial + p.raise) +
+    "<small>" +
+    (i && g.phase === "summon" ? "Bet hidden" : "In pot · " + (p.initial + p.raise)) +
     "</small></div>" +
     '<div class="rack">' +
     dice
@@ -295,10 +306,13 @@ function render() {
           duels(h) +
           "</div>",
   );
-  $("payment").hidden = $("info").hidden = !playing;
+  $("payment").hidden = !playing || full();
+  $("info").hidden = !playing;
+  $("action").disabled = full();
+  $("action").classList.toggle("committed", full());
   $("action").textContent = {
     summon: "Summon dice",
-    raise: "Confirm raise",
+    raise: full() ? "Committed" : "Confirm raise",
     result: "Next Round",
     over: "New game",
   }[g.phase];
@@ -390,7 +404,7 @@ function rulesForm(r) {
       .map((d) => field("cd" + d, "D" + d + " cooldown", r.delay[d], 0, 100))
       .join("") +
     field("mult", "Refund multiplier", r.mult, 0, 100, 0.01) +
-    field("extra", "Allow overpayment", r.extra) +
+    field("extra", "Allow initial overpayment", r.extra) +
     field("carry", "Carry ties", r.carry) +
     '<p>Fractional refunds round down. If claims exceed the pot, each gets a proportional share rounded down. With carry off, a free D20 playoff awards tied pots.</p></details><button type="button" id="restore">Restore default rules</button>'
   );
@@ -472,8 +486,8 @@ function cooldownTable(rules) {
 }
 const rulesText = `<h2>Official rules · 1.1</h2>
 <p>Each side starts with ${defaults.start} fictional gold. Win by leaving your rival unable to afford any available die next round.</p>
-<h3>1 · Summon in secret</h3><p>Pick one to three different dice. Each costs half its sides. Tap again to deselect before confirming. Commit extra to bluff. Both sides lock choices before contributions are shown.</p>
-<h3>2 · Raise once</h3><p>Add dice up to three total, pay more, or do nothing. Credit pays for additions first. For example, commit 12 for a D4 and add a D20 for zero. Unused credit stays in the pot. Only contributions are public until reveal.</p>
+<h3>1 · Summon in secret</h3><p>Pick one to three different dice. Each costs half its sides. Tap again to deselect before confirming. Only the initial summon allows extra gold for bluffing. Your opponent’s payment stays hidden until Raise begins. The dice and their count stay secret until Fight.</p>
+<h3>2 · Raise once</h3><p>Add dice up to three total or pass. Credit is spent first and you pay exactly the remaining cost. No extra gold or bluffing is allowed during Raise. A full hand automatically passes. For example, commit 12 for a D4 and add a D20 for zero. Unused credit stays in the pot.</p>
 <h3>3 · Reveal</h3><p>Maximum rolls refund the die cost from the pot first. Highest sum takes the rest. Ties carry the remainder forward.</p>
 <h3>4 · Dice cooldowns</h3>
 <p>Each summoned die sits out the number of full rounds shown beside ◷. You can use D4, D6 and D8 every round, once each per round.</p>

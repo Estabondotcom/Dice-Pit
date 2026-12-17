@@ -128,7 +128,7 @@ export function choose(name, v, m = {}, rand = Math.random) {
   if (scripted) return fixed(name, options, p);
   if (name === "Random") {
     const x = options[Math.floor(rand() * options.length)];
-    if (r.extra && rand() < 0.2)
+    if (opening && r.extra && rand() < 0.2)
       x.pay += Math.floor(rand() * (p.gold - x.pay + 1));
     return x;
   }

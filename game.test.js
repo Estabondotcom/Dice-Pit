@@ -27,12 +27,12 @@ test("costs and illegal choices are atomic", () => {
 });
 test("bluff, hidden credit, locked selection and single settlement", () => {
   const g = game();
-  start(g, a([4], 12), a([20, 4]));
+  start(g, a([4], 12), a([20, 4], 16));
   assert.deepEqual(view(g, 1).other, { gold: defaults.start - 12, initial: 12, cd: {} });
   assert.equal(g.players[0].credit, 10);
-  for (const x of [a([4]), a([], -1), a([6, 8, 10])])
+  for (const x of [a([4]), a([], -1), a([], 1), a([20], 1), a([6, 8, 10])])
     assert.throws(() => end(g, [], [x, a()]));
-  const h = end(g, [0, 0.9, 0, 0], [a([20], 0), a([], 4)]);
+  const h = end(g, [0, 0.9, 0, 0], [a([20], 0), a()]);
   assert.deepEqual(h.players[0].dice, [4, 20]);
   assert.equal(h.players[1].credit, 4);
   assert.equal(h.winner, 0);
@@ -252,8 +252,8 @@ test("net gold matches balance changes after raises, refunds and carryover", () 
   const tie = end(g);
   assert.deepEqual(tie.players.map(p => p.net), [-2, -2]);
   next(g);
-  start(g, a([6], 5), a([4], 7));
-  const result = end(g, [.99, .99], [a([], 3), a([], 1)]);
+  start(g, a([6], 8), a([4], 8));
+  const result = end(g, [.99, .99]);
   assert.equal(result.award, 15);
   assert.deepEqual(result.players.map(p => p.net), [10, -6]);
   for (const p of result.players) assert.equal(p.net, p.gold - (defaults.start - 2));

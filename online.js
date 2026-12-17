@@ -257,7 +257,7 @@ function replay(s) {
       .join("") || "<p>No completed rounds yet.</p>")
   );
 }
-function rack(p, other) {
+function rack(p, other, state) {
   return (
     (other ? '<div class="rack">' : '<div class="rack" id="my-rack">') +
     dice
@@ -299,7 +299,7 @@ function renderMatch(s) {
   $("phase").textContent = "Round " + current.round + " / " + s.r.roundLimit +
     " · " + (ended ? "Game over" : title[current.phase]);
   const player = (p, label, i) =>
-    `<strong>${portrait(i)}${label} · ${coin}${p.gold}</strong>${playing ? " · Paid " + (p.initial + (p.raise || 0)) : ""}`;
+    `<strong>${portrait(i)}${label} · ${coin}${p.gold}</strong>${playing ? (i && phase === "summon" ? " · Bet hidden" : " · Paid " + (p.initial + (p.raise || 0))) : ""}`;
   const label = (i) => (i === seat ? "You" : opponent);
   let center = "Pot · " + s.pot + " gold",
     controls = "";
@@ -337,6 +337,8 @@ function renderMatch(s) {
             : "Elimination");
   else if (reviewing)
     controls = '<div class="next-round">' + button("next", "Next Round", true) + "</div>";
+  else if (waiting && (self.dice.length === s.r.max || s.receipt?.add.length === s.r.max))
+    controls = '<button class="committed" disabled>Committed</button><p>Waiting for ' + opponent + '…</p>';
   else if (waiting)
     controls =
       "<p>Locked in · Waiting for " +
@@ -352,7 +354,7 @@ function renderMatch(s) {
         : "");
   else if (!playing) controls = button("play", "Next round", true);
   else
-    controls = `<p>Dice cost <b id="dice-cost"></b> · Credit <span id="credit"></span></p><div class="bet"><label for="amount">Commit gold</label><input id="amount" type="number" inputmode="numeric" min="0" max="${self.gold}" value="${pay}">${button("play", phase === "summon" ? "Summon dice" : "Confirm raise", true)}</div>`;
+    controls = `<p>Dice cost <b id="dice-cost"></b> · Credit <span id="credit"></span></p><div class="bet"><label for="amount">${phase === "raise" ? "Gold due" : "Commit gold"}</label><input id="amount" ${phase === "raise" ? "readonly" : ""} type="number" inputmode="numeric" min="0" max="${self.gold}" value="${pay}">${button("play", phase === "summon" ? "Summon dice" : "Confirm raise", true)}</div>`;
   page.innerHTML =
     '<div class="match-nav">' +
     button("leave", "My games") +
@@ -361,12 +363,12 @@ function renderMatch(s) {
     "</div>" +
     player(other, opponent, 1) +
     botLabel(s.bot) +
-    (playing ? rack(other, true) : "") +
+    (playing ? rack(other, true, s) : "") +
     '<div id="arena">' +
     center +
     "</div>" +
     player(self, s.me, 0) +
-    (playing ? rack(self, false) : "") +
+    (playing ? rack(self, false, s) : "") +
     controls +
     (ended ? deltaLabel(s.delta) + recordLine(s.record) + button("lobby", "Return to lobby", true) : "") +
     (!ended
@@ -375,9 +377,11 @@ function renderMatch(s) {
           ? "Round " + s.round + " is ready."
           : waiting
           ? "Move saved. You can leave and return later."
+          : phase === "raise"
+            ? "Credit is spent first. Pay only the difference or pass. No extra gold."
           : s.ready
             ? "Your opponent has moved."
-            : "Confirm a move to save it.") +
+            : "Initial payments stay secret until Raise.") +
         "<br>Deadline · " +
         dateLabel(s.deadline) +
         "</p>" +
@@ -397,6 +401,25 @@ function renderMatch(s) {
     update();
   }
 }
+// If both actions are already locked, the server can return a result in
+// one response. Show only opening payments and our own hand before Fight.
+async function showCommittedRaise(before, result) {
+  if (document.hidden) return;
+  const mine = result.players[before.seat];
+  const rival = result.players[1 - before.seat];
+  const paid = (p, initial) => ({ ...p, gold: p.gold - initial, initial });
+  renderMatch({
+    ...before, phase: "raise", waiting: true, receipt: null,
+    self: { ...paid(before.self, mine.initial), dice: mine.dice },
+    other: paid(before.other, rival.initial),
+    pot: before.pot + mine.initial + rival.initial,
+  });
+  await phaseBanner("raise", result.round);
+  const main = document.querySelector("main");
+  main.inert = true;
+  await new Promise(resolve => setTimeout(resolve, 900));
+  main.inert = false;
+}
 async function sync(op = "poll", fields = {}, returning = false) {
   const version = revision;
   const s = await request(op, {
@@ -405,6 +428,11 @@ async function sync(op = "poll", fields = {}, returning = false) {
   });
   // A foreground action supersedes any older background response.
   if (version !== revision) return;
+  // Finish full hands already in Raise when the new rule went live.
+  if (op !== "history" && op !== "play" && s.phase === "raise" &&
+      !s.waiting && s.self.dice.length === s.r.max) {
+    return sync("play", { room: s.room, phase: "raise", round: s.round, add: [], pay: 0 });
+  }
   if (op === "history" && s.history) {
     mode = "history";
     page.innerHTML = replay(s);
@@ -430,6 +458,9 @@ async function sync(op = "poll", fields = {}, returning = false) {
   const sameRoom = s.room && state?.room === s.room && state.phase;
   const rolled = sameRoom && s.result && s.result.round !== state.result?.round;
   const changed = s.phase && (!sameRoom || s.phase !== state.phase || s.round !== state.round);
+  if (rolled && state.phase === "summon" && s.result.round === state.round) {
+    await showCommittedRaise(state, s.result);
+  }
   if (rolled) await phaseBanner("fight", s.result.round);
   if (!document.hidden) matchSounds(state, s, op, sound);
   state = s;
@@ -513,7 +544,7 @@ page.onclick = (e) => {
         throw Error("Check your gold and three-dice limit.");
       selected = add;
       sound("pick");
-      if (!pay || pay === old || pay < min) pay = min;
+      if (state.phase === "raise" || !pay || pay === old || pay < min) pay = min;
       refreshRack(b.closest(".rack"), r, self, selected);
       $("amount").value = pay;
       $("amount").oninput();

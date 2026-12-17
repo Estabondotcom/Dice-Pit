@@ -1,6 +1,6 @@
 import { observe } from "../../../ai.js";
 import { roster, planMove } from "./opponents.js";
-import { game, view, commit, next, validateAction } from "../../../engine.js";
+import { game, view, commit, next, minimum, validateAction } from "../../../engine.js";
 import { check } from "../../../config.js";
 export function fresh() {
   return { g: game(), pending: [null, null], result: null };
@@ -31,21 +31,29 @@ export function play(board, i, input, rng = Math.random) {
     validateAction(g, g.players[i], action);
     pending[i] = action;
   }
-  if (!pending.every(Boolean)) return;
-  if (g.phase === "result") {
-    next(g);
-    board.result = null;
-  } else {
-    const result = commit(g, g.phase, pending, rng);
-    if (result) {
-      board.result = result;
-      if (board.bot) observe(board.model, result.players[0], g.r);
-      // Preserve the last reveal while either player starts the next round.
-      if (g.phase === "result") next(g);
-    }
+  // A saved raise from the prior rules may include a voluntary top-up.
+  if (g.phase === "raise" && pending[1-i]) {
+    const prior = pending[1-i];
+    prior.pay = minimum(g.r, g.players[1-i], prior.add);
   }
-  board.pending = [null, null];
-  if (board.bot && g.phase !== "over") planMove(board, rng);
+  // Resolve forced passes in the same atomic save as the initial summons.
+  while (board.pending.every(Boolean)) {
+    if (g.phase === "result") {
+      next(g);
+      board.result = null;
+    } else {
+      const result = commit(g, g.phase, board.pending, rng);
+      if (result) {
+        board.result = result;
+        if (board.bot) observe(board.model, result.players[0], g.r);
+        if (g.phase === "result") next(g);
+      }
+    }
+    board.pending = g.players.map(p =>
+      g.phase === "raise" && p.dice.length === g.r.max ? { add: [], pay: 0 } : null,
+    );
+    if (board.bot && g.phase !== "over" && !board.pending[1]) planMove(board, rng);
+  }
 }
 export function visible({ board, revision, ...info }) {
   if (!board) return info;

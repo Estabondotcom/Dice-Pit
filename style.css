@@ -774,3 +774,15 @@ a {
   0%, 70% { opacity: 0; transform: translateY(6px); }
   100% { opacity: 1; transform: none; }
 }
+
+#action.committed, #online button.committed:disabled {
+  background: linear-gradient(#ffdf8b, #dea249);
+  color: #301c07;
+  border: 1px solid #ffe7a2;
+  box-shadow: 0 0 9px #ffcb57cc, 0 0 24px #efa92c66;
+  font-weight: bold;
+  opacity: 1;
+}
+input[readonly] {
+  cursor: default;
+}

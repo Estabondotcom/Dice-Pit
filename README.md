@@ -15,7 +15,7 @@ For local development run `python3 -m http.server 8000` in this folder and open 
 
 ## Play
 
-Start with 50 gold per player. Tap one to three different dice and confirm. Costs for D4, D6, D8, D10, D12 and D20 are 2, 3, 4, 5, 6 and 10. Commit more to disguise a small hand. After seeing both contributions, add dice, gold, both or neither once. A D4 backed by 12 gold leaves 10 credit for a D20. Locked dice stay in play. Unused credit stays in the pot.
+Start with 50 gold per player. Tap one to three different dice and confirm. Costs for D4, D6, D8, D10, D12 and D20 are 2, 3, 4, 5, 6 and 10. Bluff with extra gold only during Initial Summon. Both bets stay secret until Raise, and dice stay hidden until Fight. During Raise, add dice or pass. Credit is applied first and only the exact difference is charged. A full hand automatically passes. A D4 backed by 12 gold leaves 10 credit for a D20. Locked dice stay in play. Unused credit stays in the pot.
 
 Highest sum collects the pot after all maximum rolls refund their standard costs. Ties carry the rest. After settlement, anyone unable to afford a die available next round is out. Under 1.1 the D4 is always ready between rounds, so a balance below 2 gold loses.
 
