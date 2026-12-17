@@ -7,7 +7,7 @@ const blade = angle => `<g transform="rotate(${angle} 50 50)">
 </g>`;
 const phases = {
   summon: ["Initial Summon", 1380, '<path d="M50 5 90 28V72L50 95 10 72V28ZM10 28 50 20 90 28 73 68 50 95 27 68 10 28M27 68H73L50 20ZM10 72 27 68M73 68 90 72M50 5V20"/>'],
-  raise: ["Raise", 630, '<path stroke-width="7" d="M15 53 50 20 85 53M15 81 50 48 85 81"/>'],
+  raise: ["Raise", 950, '<path stroke-width="7" d="M15 53 50 20 85 53M15 81 50 48 85 81"/>'],
   fight: ["Fight", 1450, blade(42) + blade(-42)],
   result: ["Results", 850, '<path d="M15 30 34 50 50 17 66 50 85 30 76 72H24ZM24 82H76"/>'],
 };
