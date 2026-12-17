@@ -11,10 +11,15 @@ export const pile =
     )
     .join("") +
   "</div>";
-export function portrait(i) {
+export const cloaks = {
+  Red: "#df433c", Orange: "#f6872b", Yellow: "#ffda40", Green: "#3bb665",
+  Blue: "#418def", Indigo: "#5649ca", Violet: "#bd65ed",
+  White: "#fffaf0", Grey: "#999da6", Teal: "#539fa0",
+};
+export function portrait(i, color) {
   return (
     '<svg class="avatar" viewBox="0 0 64 64" style="color:' +
-    (i ? "#bc543e" : "#539fa0") +
+    (Object.hasOwn(cloaks, color) ? cloaks[color] : i ? "#bc543e" : cloaks.Teal) +
     '"><circle cx="32" cy="32" r="30" fill="#171414" stroke="#ae8956" stroke-width="2"/><path fill="currentColor" d="M9 49L17 41 14 36Q20 10 32 7Q46 11 50 36L47 41 55 49Q32 73 9 49"/><path fill="#101315" d="M18 36Q22 23 32 18Q43 24 46 36L32 51Z"/><path fill="#ffe5a6" d="M23 31l7 2-3 1ZM41 31l-7 2 3 1Z"/><path stroke="#edc988" fill="none" d="M15 37L32 52 49 37M20 32L32 18 44 32"/><path fill="#e4ba73" d="M32 47l4 5-4 6-4-6Z"/></svg>'
   );
 }

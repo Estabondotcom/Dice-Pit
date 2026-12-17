@@ -2,7 +2,7 @@ import { matchup, phaseBanner } from "./phase.js";
 import { sound, setSound, unlockAudio, matchSounds } from "./sound.js";
 import { dieStatus, refreshRack } from "./rack.js";
 import { AuthClient } from "./vendor/auth.js";
-import { die, coin, portrait, netBadge } from "./art.js";
+import { die, coin, cloaks, portrait, netBadge } from "./art.js";
 import { dice, price, defaults } from "./config.js";
 import { minimum } from "./engine.js";
 
@@ -171,14 +171,35 @@ function row(s) {
  <div class="${turn ? "turn" : ""}">${status}${deltaLabel(s.delta)}</div>
  <small>${invite ? "" : "Round " + s.round + " · " + (done ? "" : s.phase + " · ")}${done ? dateLabel(s.changed) : "Until " + dateLabel(s.deadline)}</small></div><div>${action}</div></div>`;
 }
-let showDirectory = true;
+let tab = "lobby";
+function summoner(s, completed) {
+  const { wins, losses, elo, place } = s.record;
+  const ratio = losses ? (wins / losses).toFixed(2) : wins ? wins + ":0" : "—";
+  const rate = wins + losses ? (100 * wins / (wins + losses)).toFixed(1) + "%" : "—";
+  const color = s.avatar ?? "Teal";
+  const palette = Object.keys(cloaks).map(name =>
+    `<button type="button" data-op="avatar" data-color="${name}" aria-pressed="${name === color}" aria-label="${name}" title="${name}">${portrait(0, name)}</button>`
+  ).join("");
+  return `<section class="summoner">
+    <div class="profile">${portrait(0, color)}<div><h2>${s.me}</h2>
+      <strong>${elo} Elo</strong> · ${place ? "Rank #" + place : "Unranked"}</div></div>
+    <dl class="stats">
+      <div><dt>Wins</dt><dd>${wins}</dd></div><div><dt>Losses</dt><dd>${losses}</dd></div>
+      <div><dt>W/L ratio</dt><dd>${ratio}</dd></div><div><dt>Win rate</dt><dd>${rate}</dd></div>
+    </dl>
+    <h3>Avatar · ${color}</h3>
+    <div class="palette" role="group" aria-label="Choose cloak color">${palette}</div>
+    <h3>Last 10 matches</h3>
+    ${completed.slice(0, 10).map(row).join("") || "<p>Completed online matches will appear here.</p>"}
+  </section>`;
+}
 function directory(s) {
   const current = new Map(
     s.games
       .filter((g) => !g.bot && g.phase !== "over")
       .map((g) => [g.opponent, g]),
   );
-  const rows = s.directory.map(({ handle, online }) => {
+  const rows = s.directory.map(({ handle, online, avatar }) => {
     const match = current.get(handle);
     const action = !match
       ? `<button data-op="challenge" data-handle="${handle}">Challenge</button>`
@@ -187,7 +208,7 @@ function directory(s) {
         : match.seat
           ? roomButton(match, "accept", "Accept", true)
           : "<span>Invite sent</span>";
-    return `<div class="member"><div><strong>${handle}</strong><small class="${online ? "turn" : ""}">${online ? "Online" : "Offline"}</small></div>${action}</div>`;
+    return `<div class="member"><div><strong>${portrait(1, avatar)}${handle}</strong><small class="${online ? "turn" : ""}">${online ? "Online" : "Offline"}</small></div>${action}</div>`;
   });
   return `<form id="find"><label>Challenge by username<input name="handle" placeholder="Online or offline" required pattern="[A-Za-z0-9_]{3,20}" autocomplete="off" autocapitalize="none" spellcheck="false"></label><button class="primary">Challenge</button></form>
   <h3>All players · ${rows.length}</h3>
@@ -201,7 +222,9 @@ function lobby(s) {
   const invites = s.games.filter((x) => !x.phase);
   const completed = s.games.filter((x) => x.phase === "over");
   const computer = active.find((g) => g.bot);
-  const heading = `<div class="match-nav tabs">${button("leave", "My games", !showDirectory)}${button("lobby", "Lobby", showDirectory)}</div>
+  const tabs = `<div class="match-nav tabs">${button("leave", "My games", tab === "leave")}${button("lobby", "Lobby", tab === "lobby")}${button("summoner", "Summoner", tab === "summoner")}</div>`;
+  if (tab === "summoner") return tabs + summoner(s, completed);
+  const heading = tabs + `
   <p>Welcome, ${s.me} · ${defaults.start} gold · ${defaults.roundLimit} rounds</p>
   ${recordLine(s.record)}
   ${leaderboard(s)}
@@ -209,7 +232,7 @@ function lobby(s) {
     ${button("computer", computer ? "Resume vs " + computer.opponent : "Play Computer", true)}
     ${computer ? botLabel(computer.bot) : "<small>Ranked · Random opponent</small>"}
   </div>`;
-  if (showDirectory) return heading + directory(s);
+  if (tab === "lobby") return heading + directory(s);
   return (
     heading +
     `
@@ -296,7 +319,7 @@ async function introduce(s) {
     if (seen.includes(key)) return;
     localStorage.setItem("pit-intros", JSON.stringify([...seen.slice(-99), key]));
   } catch {}
-  await matchup(s.opponent, s.me);
+  await matchup(s.opponent, s.me, s);
 }
 
 function announce(s) {
@@ -313,7 +336,7 @@ function renderMatch(s) {
   $("phase").textContent = "Round " + current.round + " / " + s.r.roundLimit +
     " · " + (ended ? "Game over" : title[current.phase]);
   const player = (p, label, i) =>
-    `<strong>${portrait(i)}${label} · ${coin}${p.gold}</strong>${playing ? (i && phase === "summon" ? " · Bet hidden" : " · Paid " + (p.initial + (p.raise || 0))) : ""}`;
+    `<strong>${portrait(i, i ? s.opponentAvatar : s.avatar)}${label} · ${coin}${p.gold}</strong>${playing ? (i && phase === "summon" ? " · Bet hidden" : " · Paid " + (p.initial + (p.raise || 0))) : ""}`;
   const label = (i) => (i === seat ? "You" : opponent);
   let center = "Pot · " + s.pot + " gold",
     controls = "";
@@ -536,8 +559,12 @@ page.onclick = (e) => {
       renderMatch(state);
       return sync();
     }
-    if (op === "lobby" || op === "leave") {
-      showDirectory = op === "lobby";
+    if (op === "avatar") {
+      await sync("avatar", { color: b.dataset.color });
+      return;
+    }
+    if (["lobby", "leave", "summoner"].includes(op)) {
+      tab = op;
       if (!state.room) {
         page.innerHTML = lobby(state);
         return sync();

@@ -6,11 +6,15 @@ Open [the multiplayer lobby](https://estabondotcom.github.io/Dice-Pit/). The ori
 
 Use the existing Dice-pit project (`rsbevtsqvvyukcbkhejz`). The browser uses the project's public publishable key. Administrative credentials belong only in the server environment.
 
-1. Apply [the Tavern migration](supabase/migrations/202612150001_tavern.sql), [username registration](supabase/migrations/202612150002_username_signup.sql), [asynchronous games](supabase/migrations/202612160003_async_games.sql), [player directory](supabase/migrations/202612160004_player_directory.sql), [ranked games](supabase/migrations/202612160005_ranked_computers.sql) and [timeout decisions](supabase/migrations/202612160006_decisive_timeouts.sql) in order once through the project's SQL Editor or a Supabase migration. Check migration history first if GitHub integration has already applied it.
+1. Apply [the Tavern migration](supabase/migrations/202612150001_tavern.sql), [username registration](supabase/migrations/202612150002_username_signup.sql), [asynchronous games](supabase/migrations/202612160003_async_games.sql), [player directory](supabase/migrations/202612160004_player_directory.sql), [ranked games](supabase/migrations/202612160005_ranked_computers.sql), [timeout decisions](supabase/migrations/202612160006_decisive_timeouts.sql) and [Summoner avatars](supabase/migrations/202612160007_summoner_avatars.sql) in order once through the project's SQL Editor or a Supabase migration. Check migration history first if GitHub integration has already applied it.
 2. Deploy the `tavern` Edge Function from this checkout. With the Supabase CLI signed in, run `supabase functions deploy tavern --project-ref rsbevtsqvvyukcbkhejz --no-verify-jwt`. The public health and password endpoints have no user JWT. The function authenticates every game request with Supabase Auth before deriving the player's ID. Supabase supplies SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY on the server. The client never needs these private credentials. Redeploy the function whenever engine.js, ai.js or config.js changes.
 3. In Authentication → URL Configuration add `https://estabondotcom.github.io/Dice-Pit/online.html` to allowed redirect URLs. Keep email confirmation off for immediate username registration. Recovery addresses are unverified, so only use your own address. Configure custom SMTP to deliver password resets outside the organization. Supabase's built-in sender is limited to authorized team addresses. Configure rate limits and monitor abuse before a public launch.
 4. Test with two accounts on separate devices or browser profiles. Register one with a recovery address and one without. Test signing out and back in by username. Test password recovery with the supplied address. Challenge the other player, accept, confirm both stages, compare results, reload mid-game and test surrender. Verify that neither player can read the other's pending selections.
 5. The solo page opens the preview in a separate tab so the current game stays open.
+
+## Summoner
+
+Open **Summoner** for your Elo, rank, lifetime wins, losses, win/loss ratio and win percentage. Review up to ten completed online matches, newest first. Tap a cloak color to save it to your account. Other players see it in the directory, match introduction and game.
 
 ## My games
 

@@ -198,3 +198,69 @@
   padding: 6px 2px;
   overflow-wrap: anywhere;
 }
+
+#online .summoner {
+  display: block;
+  padding: 0;
+}
+#online .profile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: left;
+  gap: 15px;
+  padding: 18px 8px;
+  overflow-wrap: anywhere;
+  background: radial-gradient(ellipse at 40% 70%, #60432666, transparent 75%);
+}
+#online .profile h2 {
+  margin: 0 0 6px;
+  font-size: clamp(20px, 5vw, 30px);
+}
+#online .summoner .avatar {
+  display: block;
+  width: 100%;
+  margin: 0;
+}
+#online .profile .avatar {
+  width: clamp(74px, 21vw, 104px);
+  flex-shrink: 0;
+  filter: drop-shadow(0 4px 9px #0009);
+}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding: 15px 0;
+  margin: 0;
+  border-block: 1px solid var(--line);
+  background: #100d095e;
+}
+.stats div + div { border-left: 1px solid var(--line); }
+.stats dt { font: 13px system-ui; color: var(--muted); }
+.stats dd { font-size: 21px; color: var(--gold); margin: 4px 0 0; }
+#online .palette {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  max-width: 370px;
+  margin: auto;
+  gap: 6px;
+}
+#online .palette button {
+  margin: 0;
+  padding: 3px;
+  border-radius: 50%;
+  background: none;
+  border: 2px solid transparent;
+}
+#online .palette button[aria-pressed="true"] {
+  border-color: #ffda86;
+  box-shadow: 0 0 12px #f2ab5166;
+}
+@media (max-width: 500px) {
+  #online .avatar {
+    display: inline-block;
+    width: 26px;
+    margin-right: 4px;
+  }
+  #online .tabs button { padding-inline: 3px; }
+}

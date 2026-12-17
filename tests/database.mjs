@@ -30,6 +30,7 @@ await db.exec(
   ),
 );
 await db.exec(fs.readFileSync("supabase/migrations/202612160006_decisive_timeouts.sql", "utf8"));
+await db.exec(fs.readFileSync("supabase/migrations/202612160007_summoner_avatars.sql", "utf8"));
 const [a, b, c] = (
   await db.query(
     "insert into auth.users select gen_random_uuid(),i||'@example.org',now() from generate_series(1,3)i returning id",
@@ -86,11 +87,14 @@ const challenge = async (id, handle) =>
       x.phase === null && x.opponent.toLowerCase() === handle.toLowerCase(),
   ).room;
 await rpc(b, "away");
+await assert.rejects(rpc(c, "avatar", "Invalid"), /check constraint/);
+assert.equal((await rpc(c, "avatar", "Violet")).avatar, "Violet");
+assert.equal((await rpc(a, "poll")).avatar, "Teal");
 const directory = (await rpc(a, "poll")).directory;
 assert.deepEqual(directory, [
-  { handle: "Chris", online: true },
-  { handle: "Bob", online: false },
-  { handle: "Test_handle", online: false },
+  { handle: "Chris", avatar: "Violet", online: true },
+  { handle: "Bob", avatar: "Teal", online: false },
+  { handle: "Test_handle", avatar: "Teal", online: false },
 ]);
 const room = await challenge(a, "bOb");
 assert.deepEqual((await rpc(a, "poll")).directory, directory);
@@ -104,6 +108,7 @@ play(unequal, 0, { phase: "summon", round: 1, add: [20], pay: 10 });
 play(unequal, 1, { phase: "summon", round: 1, add: [4], pay: 2 });
 await rpc(c, "accept", "", second, null, unequal);
 assert.ok(!(await rpc(c, "poll", "", room)).board);
+assert.equal((await rpc(a, "poll", "", second)).opponentAvatar, "Violet");
 const board = fresh();
 const act = (i, phase, add = [], pay = 0) =>
   play(board, i, { phase, round: 1, add, pay }, () => 0);

@@ -31,7 +31,7 @@ export function phaseBanner(phase, round, { fast, speed = 1 } = {}) {
   return showOverlay(veil);
 }
 
-export function matchup(opponent, player, { fast, speed = 1 } = {}) {
+export function matchup(opponent, player, { fast, speed = 1, avatar, opponentAvatar } = {}) {
   if (fast || document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches)
     return;
   const veil = document.createElement("div");
@@ -40,9 +40,9 @@ export function matchup(opponent, player, { fast, speed = 1 } = {}) {
   veil.setAttribute("role", "status");
   veil.style.setProperty("--swipe", 2250 / speed + "ms");
   veil.innerHTML = `<div class="duel-field">
-    <div class="combatant">${portrait(1)}<div></div></div>
+    <div class="combatant">${portrait(1, opponentAvatar)}<div></div></div>
     <div class="versus">VS</div>
-    <div class="combatant"><div></div>${portrait(0)}</div>
+    <div class="combatant"><div></div>${portrait(0, avatar)}</div>
   </div>`;
   veil.querySelectorAll(".combatant div").forEach((name, i) => {
     name.textContent = i ? player : opponent;

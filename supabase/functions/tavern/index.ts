@@ -81,6 +81,10 @@ Deno.serve(async (req) => {
     if (!user.email_confirmed_at)
       return respond({ error: "Confirm your email first." }, 403);
     const actor = user.id;
+    if (op === "avatar") {
+      if (typeof input.color !== "string") return respond({}, 400);
+      return respond(await rpc("lobby", { actor, op, arg: input.color }));
+    }
     if (
       ["claim", "challenge"].includes(op) &&
       !(typeof handle === "string" && /^[A-Za-z0-9_]{3,20}$/.test(handle))

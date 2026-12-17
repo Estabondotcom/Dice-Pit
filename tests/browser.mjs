@@ -30,6 +30,7 @@ await db.exec(
   ),
 );
 await db.exec(fs.readFileSync("supabase/migrations/202612160006_decisive_timeouts.sql", "utf8"));
+await db.exec(fs.readFileSync("supabase/migrations/202612160007_summoner_avatars.sql", "utf8"));
 const [a, b] = [crypto.randomUUID(), crypto.randomUUID()];
 await db.exec("set role authenticated");
 await assert.rejects(
@@ -200,6 +201,12 @@ try {
   const alice = await player(a, "Alice"),
     bob = await player(b, "Bob");
   assert.doesNotMatch(await bob.innerText(".record"), /\d+ D/);
+  await bob.tap("[data-op=summoner]");
+  await bob.waitForSelector(".profile");
+  assert.equal(await bob.locator(".palette button").count(), 10);
+  await bob.tap('[data-color="Indigo"]');
+  await bob.waitForSelector('[data-color="Indigo"][aria-pressed="true"]');
+  await bob.tap("[data-op=lobby]");
   await bob.click("#mute");
   assert.equal(await bob.getAttribute("#mute", "aria-label"), "Enable sound");
   await bob.waitForSelector("#find");
@@ -320,6 +327,12 @@ try {
   await bob.tap("text=Return to lobby");
   await bob.waitForSelector("#find");
   assert.equal(await bob.textContent("#leaders th:nth-child(3)"), "W/L");
+  await bob.tap("[data-op=summoner]");
+  await bob.waitForSelector(".profile");
+  assert.equal(await bob.locator(".summoner .member").count(), 2);
+  assert.equal(await bob.locator(".stats dd").nth(1).textContent(), "2");
+  assert.equal(await bob.getAttribute('[aria-pressed="true"]', "data-color"), "Indigo");
+  assert.ok(await bob.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   console.log("local human and ranked computer browser tests passed");
 } finally {
   await browser.close();
