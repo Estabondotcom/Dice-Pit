@@ -19,10 +19,6 @@ const impacts = {
     [0, 0.85, 1],
     [0.021, 0.23, 1.34],
   ],
-  crit: [
-    [0, 0.58, 1.8],
-    [0.05, 0.42, 2.13],
-  ],
 };
 const effects = new Map();
 function makeEffect(type) {
@@ -72,7 +68,16 @@ const levels = {
   "round-won": 0.38,
   "round-lost": 0.4,
   "round-tie": 0.45,
-  "match-won": 0.46,
+  versus: 0.47,
+  summon: 0.20,
+  raise: 0.22,
+  fight: 0.91,
+  "say-summon": 0.62,
+  "say-raise": 0.62,
+  "say-fight": 0.56,
+  click: 0.54,
+  crit: 0.74,
+  victory: 0.13,
   "match-lost": 0.27,
 };
 
@@ -101,13 +106,15 @@ export async function sound(type, delay = 0) {
   if (!context) return;
   try {
     const when = context.currentTime + delay;
-    const name = type === "roll" ? rollClip() : type;
+    const name = type === "roll" ? rollClip() : type === "match-won" ? "victory" : type;
     if (impacts[name] && !effects.has(name))
       effects.set(name, makeEffect(name));
     const buffer = impacts[name]
       ? effects.get(name)
       : await loadClip(name, context);
     if (!buffer || context !== audio || !enabled || document.hidden) return;
+    // Never replay stale cues when the browser unlocks audio after page load.
+    if (context.state !== "running" || context.currentTime > when + 0.35) return;
     const source = context.createBufferSource();
     source.buffer = buffer;
     if (impacts[name]) source.playbackRate.value = 0.95 + Math.random() * 0.1;
@@ -118,7 +125,22 @@ export async function sound(type, delay = 0) {
   } catch {}
 }
 
+export function bannerSound(phase, speed) {
+  // A page-load intro may precede the first gesture required for audio.
+  if (!audio || phase === "result") return;
+  if (phase === "versus") return sound("versus", 0.38 / speed);
+  sound(phase, phase === "fight" ? 0.22 / speed : 0);
+  if (speed <= 1.25) sound("say-" + phase, 0.09 / speed);
+}
+
+function buttonSound(event) {
+  const button = event.target.closest("button:enabled");
+  if (button && !button.matches("[data-d], #mute")) sound("click");
+}
+
 export function setSound(button, on) {
+  document.addEventListener("pointerdown", unlockAudio, true);
+  document.addEventListener("click", buttonSound, true);
   enabled = on;
   if (!on && audio) {
     audio.close().catch(() => {});
@@ -134,7 +156,8 @@ export function setSound(button, on) {
 
 export function roundSounds(result, seat, winner, play = sound) {
   play("roll");
-  if (result.players.some((p) => p.refund)) play("crit", 0.8);
+  const critical = result.players.some((p) => p.refund);
+  if (critical) play("crit", 0.8);
   const cue =
     winner != null
       ? winner === seat
@@ -145,7 +168,7 @@ export function roundSounds(result, seat, winner, play = sound) {
         : result.winner === seat
           ? "round-won"
           : "round-lost";
-  play(cue, 1);
+  play(cue, critical ? 1.42 : 1);
 }
 
 // A fresh view of a saved game or history is silent. A new reveal can

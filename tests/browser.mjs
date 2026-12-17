@@ -208,6 +208,7 @@ try {
   await bob.waitForSelector('[data-color="Indigo"][aria-pressed="true"]');
   await bob.tap("[data-op=lobby]");
   await bob.click("#mute");
+  await bob.evaluate(() => { window.effects = []; });
   assert.equal(await bob.getAttribute("#mute", "aria-label"), "Enable sound");
   await bob.waitForSelector("#find");
   await bob.click("[data-op=challenge]");
@@ -260,7 +261,11 @@ try {
     assert.doesNotMatch(await p.innerText("#online"), /current pot|summon dice/i);
     assert.equal(await p.locator("[data-d]").count(),0);
   }
-  assert.ok(await alice.evaluate(() => window.effects.some(seconds => seconds > 0.5)));
+  const played = await alice.evaluate(() => window.effects);
+  // Click, VS, summon, raise, clash, and all three spoken callouts.
+  for (const duration of [.48, 1.76, 1.28, .68, 1.52, 1.04, .96])
+    assert.ok(played.some(t => Math.abs(t - duration) < .01), JSON.stringify(played));
+  assert.ok(played.filter(t => Math.abs(t - 1.28) < .01).length >= 2);
   assert.deepEqual(await bob.evaluate(() => window.effects), []);
   await bob.click("#mute");
   assert.ok(await bob.evaluate(() => window.effects.some(seconds => seconds < 0.15)));

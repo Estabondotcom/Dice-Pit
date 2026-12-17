@@ -1,3 +1,4 @@
+import { bannerSound } from "./sound.js";
 import { portrait } from "./art.js";
 
 // The game resolves independently. Only the reveal waits for the Fight banner.
@@ -17,6 +18,7 @@ const phases = {
 export function phaseBanner(phase, round, { fast, speed = 1 } = {}) {
   if (fast || document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches)
     return;
+  bannerSound(phase, speed);
   const [title, duration, crest] = phases[phase];
   const veil = document.createElement("div");
   veil.className = "phase-veil";
@@ -34,6 +36,7 @@ export function phaseBanner(phase, round, { fast, speed = 1 } = {}) {
 export function matchup(opponent, player, { fast, speed = 1, avatar, opponentAvatar } = {}) {
   if (fast || document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches)
     return;
+  bannerSound("versus", speed);
   const veil = document.createElement("div");
   veil.className = "phase-veil duel";
   veil.dataset.phase = "versus";
