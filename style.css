@@ -692,3 +692,85 @@ a {
     width: 36px;
   }
 }
+
+/* Phase standards */
+:root { --duration: .55s; }
+.phase-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  touch-action: none;
+  background: radial-gradient(ellipse, #0b0704ba, #060302ed);
+  animation: phase-shade var(--swipe) both;
+  --cloth: #23564a;
+}
+.phase-veil[data-phase="fight"] { --cloth: #8b251b; }
+.phase-veil[data-phase="raise"] { --cloth: #79501c; }
+.phase-veil[data-phase="result"] { --cloth: #34344a; }
+.phase-standard {
+  position: relative;
+  width: 100%;
+  padding: clamp(22px, 5vh, 58px) 0;
+  color: #f3cb80;
+  text-align: center;
+  background:
+    repeating-linear-gradient(115deg, #fff1 0, transparent 1px 5px),
+    radial-gradient(ellipse at center, var(--cloth), #150f0e 85%);
+  border-block: 5px double #dfb063;
+  box-shadow: 0 0 50px black, inset 0 0 32px #000c;
+  animation: phase-swipe var(--swipe) both;
+}
+.phase-standard svg {
+  display: block;
+  width: clamp(52px, min(18vw, 14vh), 110px);
+  margin: auto;
+  filter: drop-shadow(0 3px 3px #000a);
+}
+.phase-standard svg g { stroke: #44240f; stroke-width: 1.4; }
+.phase-round {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 1em;
+  margin: 12px auto;
+  text-transform: uppercase;
+  font: bold clamp(11px, 2vw, 16px) Georgia, serif;
+  letter-spacing: .23em;
+}
+.phase-round::before, .phase-round::after {
+  content: "";
+  width: min(16vw, 130px);
+  height: 1px;
+  background: linear-gradient(90deg, transparent, currentColor);
+}
+.phase-round::after { transform: rotate(180deg); }
+.phase-name {
+  text-transform: uppercase;
+  font: bold min(9.4vw, 15vh, 100px)/1 Georgia, serif;
+  letter-spacing: .045em;
+  color: #fff2cb;
+  text-shadow: 0 2px #ae7435, 0 5px 8px #000;
+}
+[data-phase="summon"] .phase-name { font-size: min(8vw, 12vh, 88px); }
+[data-phase="fight"] .phase-name { font-size: min(18vw, 19vh, 148px); }
+@keyframes phase-shade {
+  0%, 100% { opacity: 0; }
+  13%, 85% { opacity: 1; }
+}
+@keyframes phase-swipe {
+  0% { transform: translateX(-105%) skewX(-12deg); }
+  22% { transform: translateX(2%) scale(1.06); }
+  32% { transform: scale(1); }
+  76% { transform: scale(1.04); }
+  100% { transform: translateX(110%) skewX(-12deg); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #arena .net-change { animation: net-arrive var(--duration) ease-out both; }
+}
+@keyframes net-arrive {
+  0%, 70% { opacity: 0; transform: translateY(6px); }
+  100% { opacity: 1; transform: none; }
+}

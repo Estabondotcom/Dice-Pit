@@ -1,3 +1,4 @@
+import { phaseBanner } from "./phase.js";
 import { sound, setSound, unlockAudio, matchSounds } from "./sound.js";
 import { dieStatus, refreshRack } from "./rack.js";
 import { AuthClient } from "./vendor/auth.js";
@@ -276,15 +277,27 @@ function rack(p, other) {
 // own reveal independently, even if the opponent has already moved.
 const reviewed = new Map();
 const reviewKey = s => s.room + "/" + s.seat;
+function screen(s) {
+  const review = s.phase === "summon" && !s.waiting && s.result &&
+    reviewed.get(reviewKey(s)) !== s.result.round;
+  return {
+    phase: review || s.phase === "over" ? "result" : s.phase,
+    round: review ? s.result.round : s.round,
+  };
+}
+function announce(s) {
+  const current = screen(s);
+  return phaseBanner(current.phase, current.round);
+}
 function renderMatch(s) {
   const { seat, self, other, opponent, phase, result, waiting } = s;
   const ended = phase === "over",
-    reviewing = phase === "summon" && !waiting && result &&
-      reviewed.get(reviewKey(s)) !== result.round,
-    playing = !ended && !reviewing && phase !== "result";
-  const shownRound = reviewing ? result.round : s.round;
-  $("phase").textContent = "Round " + shownRound + " / " + s.r.roundLimit +
-    " · " + (reviewing ? "Results" : phase);
+    current = screen(s),
+    reviewing = phase === "summon" && current.phase === "result",
+    playing = current.phase !== "result";
+  const title = { summon: "Initial summon", raise: "Raise", result: "Results" };
+  $("phase").textContent = "Round " + current.round + " / " + s.r.roundLimit +
+    " · " + (ended ? "Game over" : title[current.phase]);
   const player = (p, label, i) =>
     `<strong>${portrait(i)}${label} · ${coin}${p.gold}</strong>${playing ? " · Paid " + (p.initial + (p.raise || 0)) : ""}`;
   const label = (i) => (i === seat ? "You" : opponent);
@@ -384,7 +397,7 @@ function renderMatch(s) {
     update();
   }
 }
-async function sync(op = "poll", fields = {}) {
+async function sync(op = "poll", fields = {}, returning = false) {
   const version = revision;
   const s = await request(op, {
     room: op === "leave" ? null : state?.room,
@@ -400,7 +413,10 @@ async function sync(op = "poll", fields = {}) {
   $("logout").hidden = false;
   if (s.claim) return form("claim");
   mode = "online";
-  if (JSON.stringify(s) === JSON.stringify(state)) return;
+  if (JSON.stringify(s) === JSON.stringify(state)) {
+    if (returning && s.phase) await announce(s);
+    return;
+  }
   const sameStage =
     state?.room &&
     state.room === s.room &&
@@ -411,6 +427,10 @@ async function sync(op = "poll", fields = {}) {
   const leaders = $("leaders")?.open;
   const search = $("find")?.elements.handle.value;
   const focused = document.activeElement === $("amount") && !!$("amount");
+  const sameRoom = s.room && state?.room === s.room && state.phase;
+  const rolled = sameRoom && s.result && s.result.round !== state.result?.round;
+  const changed = s.phase && (!sameRoom || s.phase !== state.phase || s.round !== state.round);
+  if (rolled) await phaseBanner("fight", s.result.round);
   if (!document.hidden) matchSounds(state, s, op, sound);
   state = s;
   if (!sameStage) {
@@ -423,6 +443,7 @@ async function sync(op = "poll", fields = {}) {
   if (s.phase) {
     renderMatch(s);
     if (focused && sameStage) $("amount")?.focus();
+    if (!rolled && (changed || returning)) await announce(s);
   } else {
     page.innerHTML = lobby(s);
     if (leaders) $("leaders").open = true;
@@ -462,7 +483,7 @@ page.onclick = (e) => {
     if (op === "next") {
       reviewed.set(reviewKey(state), state.result.round);
       renderMatch(state);
-      return;
+      return announce(state);
     }
     if (op === "closeHistory") {
       mode = "online";
@@ -542,14 +563,14 @@ async function init() {
         mode === "online" &&
         !document.hidden &&
         !(state?.bot && state.phase === "over") &&
-        !busy && !polling &&
+        !busy && !polling && !document.querySelector(".phase-veil") &&
         !document.activeElement?.closest("#find") &&
         (force || state?.room || Date.now() - lastPoll >= 9000)
       ) {
         lastPoll = Date.now();
         polling = true;
         const version = revision;
-        sync()
+        sync("poll", {}, force)
           .then(() => {
             if ($("message").textContent === "Reconnecting…") message("");
           })
@@ -558,7 +579,11 @@ async function init() {
       }
     }
     setInterval(refresh, 3000);
-    document.addEventListener("visibilitychange", () => refresh(true));
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden || document.querySelector(".phase-veil")) return;
+      if (state?.bot && state.phase === "over" && mode === "online") announce(state);
+      else refresh(true);
+    });
   } catch {
     page.innerHTML =
       '<h2>Tavern offline</h2><p>Online matches are unavailable. Your solo game is still available.</p><a href="./solo.html">Play solo</a>';

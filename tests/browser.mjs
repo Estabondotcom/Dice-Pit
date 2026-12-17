@@ -88,13 +88,22 @@ try {
   await solo.route("http://localhost/**", route =>
     route.fulfill({ path: process.cwd() + new URL(route.request().url()).pathname }));
   await solo.goto("http://localhost/solo.html");
+  await solo.waitForSelector('[data-phase="summon"]');
   for (const d of [4, 6, 8, 6]) await solo.tap(`#human [data-d="${d}"]`);
   assert.equal(await solo.inputValue("#pay"), "6");
   await solo.tap("#action");
+  await solo.waitForSelector('[data-phase="raise"]');
   await solo.tap('#human [data-d="10"]');
   assert.deepEqual(await solo.locator("#human .locked:disabled").evaluateAll(
     buttons => buttons.map(b => b.dataset.d)), ["4", "8"]);
   assert.equal(await solo.inputValue("#pay"), "5");
+  await solo.tap("#action");
+  await solo.waitForSelector('[data-phase="fight"]');
+  assert.equal(await solo.locator("#arena .roll").count(), 0);
+  await solo.waitForSelector("#arena .roll");
+  assert.equal(await solo.locator(".phase-veil").count(), 0);
+  await solo.tap("#action");
+  await solo.waitForSelector('[data-phase="summon"]');
   const colors = await solo.evaluate(async () => {
     const { netBadge } = await import("./art.js");
     const arena = document.querySelector("#arena");
@@ -194,6 +203,7 @@ try {
   let resume;
   const delayed = new Promise(resolve => { resume = resolve; });
   await alice.waitForSelector("#my-rack");
+  await alice.waitForSelector(".phase-veil", {state: "detached"});
   const started = new Promise(resolve => {
     holdPoll = () => { resolve(); return delayed; };
   });
@@ -274,8 +284,11 @@ try {
   await bob.waitForSelector("text=Confirm raise");
   await bob.click("[data-op=leave]");
   await bob.click("[data-op=computer]");
+  await bob.waitForSelector('[data-phase="raise"]');
   assert.equal(await bob.innerText(".bot-label"), identity);
   await bob.click("text=Confirm raise");
+  await bob.waitForSelector('[data-phase="fight"]');
+  assert.equal(await bob.locator("#arena .roll").count(), 0);
   await bob.waitForSelector("text=Round 1 · Results");
   await bob.click("[data-op=next]");
   await bob.waitForSelector("text=Summon dice");

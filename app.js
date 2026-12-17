@@ -1,3 +1,4 @@
+import { phaseBanner } from "./phase.js";
 import { sound, setSound, roundSounds } from "./sound.js";
 import { dieStatus, refreshRack } from "./rack.js";
 import {
@@ -65,6 +66,7 @@ function prepare() {
   $("pay").value = 0;
   if (active()) plan = choose(prefs.ai, view(g, 1), model);
   render();
+  if (active()) phaseBanner(g.phase, g.round, prefs);
 }
 function select(d) {
   const old = min(),
@@ -124,8 +126,8 @@ for (const [id, n] of [
     );
     update();
   };
-$("action").onclick = (e) => {
-  if (e.detail > 1) return;
+$("action").onclick = async (e) => {
+  if (e.detail > 1 || document.querySelector(".phase-veil")) return;
   try {
     if (g.phase === "over") return reset();
     if (g.phase === "result") next(g);
@@ -137,7 +139,7 @@ $("action").onclick = (e) => {
       if (h) {
         history.push(h);
         observe(model, h.players[0], g.r);
-        roundSounds(h, 0, g.winner);
+
         if (g.winner !== null) {
           const s = (stats[prefs.ai] ??= { games: 0, wins: 0, rounds: 0 });
           s.games++;
@@ -145,6 +147,8 @@ $("action").onclick = (e) => {
           s.rounds += g.round;
           save("stats", stats);
         }
+        await phaseBanner("fight", g.round, prefs);
+        roundSounds(h, 0, g.winner);
       } else sound("pick");
     }
     prepare();
@@ -235,7 +239,7 @@ function render() {
       {
         summon: "Initial summon",
         raise: "Raise",
-        result: "Reveal",
+        result: "Results",
         over: "Game over",
       }[g.phase] +
       (experimental() ? " · Experimental" : ""),
@@ -668,3 +672,8 @@ $("mute").onclick = () => {
 };
 effects();
 reset();
+
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && !document.querySelector("dialog[open], .phase-veil"))
+    phaseBanner(active() ? g.phase : "result", g.round, prefs);
+});
