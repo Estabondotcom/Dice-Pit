@@ -262,8 +262,9 @@ try {
     assert.equal(await p.locator("[data-d]").count(),0);
   }
   const played = await alice.evaluate(() => window.effects);
-  // Click, VS, summon, raise, clash, and all three spoken callouts.
-  for (const duration of [.48, 1.76, 1.28, .68, 1.52, 1.04, .96])
+  assert.equal(await alice.evaluate(() => performance.getEntriesByType("resource").some(r => r.name.includes("/sfx/say-"))), false);
+  // Click, VS, summon, raise and clash.
+  for (const duration of [.48, 1.76, 1.28, .68])
     assert.ok(played.some(t => Math.abs(t - duration) < .01), JSON.stringify(played));
   assert.ok(played.filter(t => Math.abs(t - 1.28) < .01).length >= 2);
   assert.deepEqual(await bob.evaluate(() => window.effects), []);

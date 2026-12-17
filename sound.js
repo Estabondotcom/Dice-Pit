@@ -72,9 +72,6 @@ const levels = {
   summon: 0.20,
   raise: 0.22,
   fight: 0.91,
-  "say-summon": 0.62,
-  "say-raise": 0.62,
-  "say-fight": 0.56,
   click: 0.54,
   crit: 0.74,
   victory: 0.13,
@@ -130,7 +127,6 @@ export function bannerSound(phase, speed) {
   if (!audio || phase === "result") return;
   if (phase === "versus") return sound("versus", 0.38 / speed);
   sound(phase, phase === "fight" ? 0.22 / speed : 0);
-  if (speed <= 1.25) sound("say-" + phase, 0.09 / speed);
 }
 
 function buttonSound(event) {
