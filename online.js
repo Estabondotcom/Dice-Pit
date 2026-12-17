@@ -1,4 +1,4 @@
-import { phaseBanner } from "./phase.js";
+import { matchup, phaseBanner } from "./phase.js";
 import { sound, setSound, unlockAudio, matchSounds } from "./sound.js";
 import { dieStatus, refreshRack } from "./rack.js";
 import { AuthClient } from "./vendor/auth.js";
@@ -285,6 +285,20 @@ function screen(s) {
     round: review ? s.result.round : s.round,
   };
 }
+const introductions = new Set();
+async function introduce(s) {
+  if (s.round !== 1 || s.phase !== "summon" || s.waiting || document.hidden) return;
+  const key = reviewKey(s);
+  if (introductions.has(key)) return;
+  introductions.add(key);
+  try {
+    const seen = JSON.parse(localStorage.getItem("pit-intros") || "[]");
+    if (seen.includes(key)) return;
+    localStorage.setItem("pit-intros", JSON.stringify([...seen.slice(-99), key]));
+  } catch {}
+  await matchup(s.opponent, s.me);
+}
+
 function announce(s) {
   const current = screen(s);
   return phaseBanner(current.phase, current.round);
@@ -474,6 +488,7 @@ async function sync(op = "poll", fields = {}, returning = false) {
   if (s.phase) {
     renderMatch(s);
     if (focused && sameStage) $("amount")?.focus();
+    if (!sameRoom) await introduce(s);
     if (!rolled && (changed || returning)) await announce(s);
   } else {
     page.innerHTML = lobby(s);

@@ -1,4 +1,4 @@
-import { phaseBanner } from "./phase.js";
+import { matchup, phaseBanner } from "./phase.js";
 import { sound, setSound, roundSounds } from "./sound.js";
 import { dieStatus, refreshRack } from "./rack.js";
 import {
@@ -68,6 +68,7 @@ async function prepare() {
   if (active()) plan = choose(prefs.ai, view(g, 1), model);
   render();
   const current = g;
+  if (g.round === 1 && g.phase === "summon") await matchup(prefs.ai, "You", prefs);
   if (active()) await phaseBanner(g.phase, g.round, prefs);
   if (current === g && full()) {
     if (!prefs.fast) await new Promise(resolve => setTimeout(resolve, 900 / prefs.speed));

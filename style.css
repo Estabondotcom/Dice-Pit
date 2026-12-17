@@ -786,3 +786,76 @@ a {
 input[readonly] {
   cursor: default;
 }
+
+/* Match introduction */
+.duel {
+  background: radial-gradient(ellipse, #291c13f5, #070403fa);
+}
+.duel-field {
+  width: 100%;
+  min-width: 0;
+  position: relative;
+  transform: skewY(-4deg);
+  box-shadow: 0 0 70px #000;
+}
+.combatant {
+  --from: -105%;
+  --cloth: #962f21;
+  display: grid;
+  justify-items: center;
+  gap: min(2vh, 16px);
+  padding: min(4vh, 36px) 0 min(8vh, 74px);
+  border-top: 5px double #dda754;
+  background:
+    repeating-linear-gradient(110deg, transparent 0 5px, #fff1 6px),
+    radial-gradient(ellipse, var(--cloth), #100b09 85%);
+  animation: clash var(--swipe) both;
+}
+.combatant:last-child {
+  --from: 105%;
+  --cloth: #136663;
+  padding-block: min(8vh, 74px) min(4vh, 36px);
+  border-top: 2px solid #ffe3a3;
+  border-bottom: 5px double #dda754;
+}
+.combatant .avatar {
+  width: min(24vw, 14vh, 120px);
+  height: auto;
+  filter: drop-shadow(0 4px 10px #000b);
+}
+.combatant div {
+  width: 90vw;
+  text-align: center;
+  white-space: nowrap;
+  color: #fff3cf;
+  font: bold min(12vw, 9vh, 88px)/1.1 Georgia, serif;
+  text-shadow: 0 2px #a56721, 0 5px 8px #000;
+}
+.versus {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: min(22vw, 14vh, 110px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 5px double #ffdc91;
+  background: radial-gradient(#4d2b13, #100905);
+  color: #ffdf8e;
+  box-shadow: 0 0 28px #ffae3477, inset 0 0 14px #000;
+  font: italic bold min(9vw, 6vh, 46px) Georgia, serif;
+  animation: strike var(--swipe) both;
+}
+@keyframes clash {
+  0% { transform: translateX(var(--from)); }
+  18% { transform: translateX(2%); }
+  25%, 81% { transform: none; }
+  100% { transform: translateX(var(--from)); }
+}
+@keyframes strike {
+  0%, 14% { opacity: 0; transform: translate(-50%, -50%) scale(3); }
+  22%, 80% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  96%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(.4); }
+}

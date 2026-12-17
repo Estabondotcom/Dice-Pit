@@ -1,3 +1,5 @@
+import { portrait } from "./art.js";
+
 // The game resolves independently. Only the reveal waits for the Fight banner.
 const blade = angle => `<g transform="rotate(${angle} 50 50)">
   <path fill="#fff2c8" d="M50 2 56 15 54 68H46L44 15Z"/>
@@ -26,6 +28,36 @@ export function phaseBanner(phase, round, { fast, speed = 1 } = {}) {
     <div class="phase-round">Round ${round}</div>
     <div class="phase-name">${title}</div>
   </div>`;
+  return showOverlay(veil);
+}
+
+export function matchup(opponent, player, { fast, speed = 1 } = {}) {
+  if (fast || document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches)
+    return;
+  const veil = document.createElement("div");
+  veil.className = "phase-veil duel";
+  veil.dataset.phase = "versus";
+  veil.setAttribute("role", "status");
+  veil.style.setProperty("--swipe", 2250 / speed + "ms");
+  veil.innerHTML = `<div class="duel-field">
+    <div class="combatant">${portrait(1)}<div></div></div>
+    <div class="versus">VS</div>
+    <div class="combatant"><div></div>${portrait(0)}</div>
+  </div>`;
+  veil.querySelectorAll(".combatant div").forEach((name, i) => {
+    name.textContent = i ? player : opponent;
+  });
+  const done = showOverlay(veil);
+  for (const name of veil.querySelectorAll(".combatant div")) {
+    if (name.scrollWidth > name.clientWidth) {
+      const size = parseFloat(getComputedStyle(name).fontSize);
+      name.style.fontSize = Math.floor(size * name.clientWidth / name.scrollWidth) + "px";
+    }
+  }
+  return done;
+}
+
+function showOverlay(veil) {
   const board = document.querySelector("main");
   board.inert = true;
   document.body.append(veil);

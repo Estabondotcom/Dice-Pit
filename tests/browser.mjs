@@ -88,6 +88,8 @@ try {
   await solo.route("http://localhost/**", route =>
     route.fulfill({ path: process.cwd() + new URL(route.request().url()).pathname }));
   await solo.goto("http://localhost/solo.html");
+  await solo.waitForSelector(".versus");
+  assert.deepEqual(await solo.locator(".combatant div").allTextContents(), ["Tactical", "You"]);
   await solo.waitForSelector('[data-phase="summon"]');
   for (const d of [4, 6, 8, 6]) await solo.tap(`#human [data-d="${d}"]`);
   assert.equal(await solo.inputValue("#pay"), "6");
@@ -205,6 +207,8 @@ try {
   await bob.waitForSelector("text=Invite sent");
   await bob.click("[data-op=leave]");
   await alice.click("[data-op=accept]");
+  await alice.waitForSelector(".versus");
+  assert.deepEqual(await alice.locator(".combatant div").allTextContents(), ["Bob", "Alice"]);
   await bob.click("[data-op=open]");
   // Hold a stale snapshot until Alice submits her move by touch.
   let resume;
@@ -291,6 +295,8 @@ try {
   await bob.tap("text=Return to lobby");
   await bob.waitForSelector("#find");
   await bob.click("[data-op=computer]");
+  await bob.waitForSelector(".versus");
+  assert.equal(await bob.locator(".combatant div").last().textContent(), "Bob");
   await bob.waitForSelector(".bot-label");
   const identity = await bob.innerText(".bot-label");
   assert.match(identity, /^[0-9,]+ Elo$/);
