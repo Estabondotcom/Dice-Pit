@@ -96,7 +96,7 @@ export function rollClip(random = Math.random) {
   return "dice-roll-" + (1 + Math.floor(random() * 4));
 }
 
-export async function sound(type, delay = 0) {
+export async function sound(type, delay = 0, rate = 1) {
   if (!enabled) return;
   unlockAudio();
   const context = audio;
@@ -114,7 +114,7 @@ export async function sound(type, delay = 0) {
     if (context.state !== "running" || context.currentTime > when + 0.35) return;
     const source = context.createBufferSource();
     source.buffer = buffer;
-    if (impacts[name]) source.playbackRate.value = 0.95 + Math.random() * 0.1;
+    source.playbackRate.value = impacts[name] ? 0.95 + Math.random() * 0.1 : rate;
     const gain = context.createGain();
     gain.gain.value = levels[name] ?? 1;
     source.connect(gain).connect(context.destination);
@@ -125,7 +125,7 @@ export async function sound(type, delay = 0) {
 export function bannerSound(phase, speed) {
   // A page-load intro may precede the first gesture required for audio.
   if (!audio || phase === "result") return;
-  if (phase === "versus") return sound("versus", 0.38 / speed);
+  if (phase === "versus") return sound("versus", 0, speed);
   sound(phase, phase === "fight" ? 0.22 / speed : 0);
 }
 
