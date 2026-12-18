@@ -49,6 +49,11 @@ if (!prefs.startMigrated) {
   save("prefs", prefs);
 }
 prefs.r.roundLimit ??= defaults.roundLimit;
+if (!prefs.limitMigrated) {
+  if (prefs.r.roundLimit === 100) prefs.r.roundLimit = defaults.roundLimit;
+  prefs.limitMigrated = true;
+  save("prefs", prefs);
+}
 let stats = read("stats", {});
 let g, history, model, selected, plan;
 const active = () => ["summon", "raise"].includes(g.phase);

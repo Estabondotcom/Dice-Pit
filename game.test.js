@@ -262,9 +262,9 @@ test("new games start with 50 gold each and allow custom balances", () => {
   assert.deepEqual(game().players.map((p) => p.gold), [50, 50]);
   assert.deepEqual(game({ ...defaults, start: 100 }).players.map((p) => p.gold), [100, 100]);
 });
-test("default limit resolves after round 100 with repeated free D20 tiebreaks", () => {
+test("default limit resolves after round 50 with repeated free D20 tiebreaks", () => {
   const g = game();
-  for (let round = 1; round < 100; round++) {
+  for (let round = 1; round < 50; round++) {
     start(g, a([4]));
     end(g, [.99, .99]);
     next(g);

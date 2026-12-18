@@ -17,7 +17,7 @@ export const defaults = {
   extra: true,
   carry: true,
   cost: Object.fromEntries(dice.map((d) => [d, d / 2])),
-  roundLimit: 100,
+  roundLimit: 50,
 };
 export const names = [
   "Random",

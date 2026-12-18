@@ -19,7 +19,7 @@ Start with 50 gold per player. Tap one to three different dice and confirm. Cost
 
 Highest sum collects the pot after all maximum rolls refund their standard costs. Ties carry the rest. After settlement, anyone unable to afford a die available next round is out. Under 1.1 the D4 is always ready between rounds, so a balance below 2 gold loses.
 
-Games default to **100 rounds**. Change **Settings → Round limit** or enter **0** to play until elimination. Changing the limit starts a new game. The last round resolves normally, including elimination. If both players survive, the larger gold balance wins. Neither player gets credit for an unclaimed pot. Equal balances trigger free D20 rolls until one player wins, without refunds.
+New ranked games use **50 rounds**. Solo games default to the same limit. In solo play, change **Settings → Round limit** or enter **0** to play until elimination. Changing the limit starts a new game. The last round resolves normally, including elimination. If both players survive, the larger gold balance wins. Neither player gets credit for an unclaimed pot. Equal balances trigger free D20 rolls until one player wins, without refunds.
 
 ### Version 1.1 cooldowns
 

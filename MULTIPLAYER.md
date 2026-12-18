@@ -18,6 +18,8 @@ Open **Summoner** for your Elo, rank, lifetime wins, losses, win/loss ratio and 
 
 ## My games
 
+New ranked matches against humans and computers have a 50-round limit. Matches already in progress keep their original limit.
+
 Select **Lobby** from My games or an open match to browse all other players. Online players appear first. Online status reflects activity in the last 35 seconds. Tap **Challenge** beside any available username, including offline players, or enter an exact username (case insensitive). Each pair can have one open invitation or active game at a time. You can have simultaneous games with different people. Invitations last seven days.
 
 Initial bets stay hidden until Raise. Only the initial bet can include extra gold. During Raise, credit is spent first and any remaining cost is charged automatically. Three initial dice lock in a pass for Raise. If both hands are full, the server resolves the round immediately while the client briefly displays Raise before Fight.

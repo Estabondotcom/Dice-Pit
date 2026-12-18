@@ -155,3 +155,8 @@ test("two full hands resolve exactly once with no raise input", () => {
   assert.equal(board.g.pot, 18);
   assert.throws(() => play(board, 0, action("raise", [], 0)));
 });
+
+test("new ranked matches use 50 rounds against humans and computers", () => {
+  assert.equal(fresh().g.r.roundLimit, 50);
+  assert.equal(computerGame(() => 0.25).g.r.roundLimit, 50);
+});
