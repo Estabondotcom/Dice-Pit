@@ -1,6 +1,6 @@
-import { practiceBoard, coach } from "./tutorial.js?v=15";
+import { practiceBoard, coach } from "./tutorial.js?v=16";
 const training = new URLSearchParams(location.search).has("tutorial");
-import { cooldownTable, rulebook } from "./rules.js?v=15";
+import { cooldownTable, rulebook } from "./rules.js?v=16";
 import { matchup, phaseBanner } from "./phase.js";
 import { sound, setSound, roundSounds } from "./sound.js";
 import { dieStatus, refreshRack } from "./rack.js";
@@ -13,8 +13,8 @@ import {
   strategies,
 } from "./config.js";
 import { view, minimum, held, canAdd, removed } from "./engine.js";
-import { companion, move } from "./abilities.js?v=15";
-import { draftHTML, belt, special, windowHTML, cardClick, notes, details, afterRoll, flash, status as cardStatus } from "./cards.js?v=15";
+import { companion, move } from "./abilities.js?v=16";
+import { draftHTML, belt, special, windowHTML, cardClick, notes, details, afterRoll, flash, status as cardStatus } from "./cards.js?v=16";
 import { die, coin, portrait, pile, netBadge } from "./art.js";
 const $ = (id) => document.getElementById(id);
 const html = (id, s) => ($(id).innerHTML = s);
@@ -678,7 +678,7 @@ function simulationForm(r) {
 dialog.onclose = () => worker?.terminate();
 function runSim(f, r) {
   worker?.terminate();
-  worker = new Worker(new URL("./worker.js?v=15", import.meta.url), {
+  worker = new Worker(new URL("./worker.js?v=16", import.meta.url), {
     type: "module",
   });
   const count = +f.count.value;

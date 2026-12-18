@@ -1,4 +1,4 @@
-import { draft, move } from "./abilities.js?v=15";
+import { draft, move } from "./abilities.js?v=16";
 import { defaults } from "./config.js";
 
 export function tutorial(invited = false) {
@@ -100,7 +100,7 @@ function instruction({ phase, round }, chosen, selected, pay) {
       ],
       [
         "[data-lock]",
-        "Lock your three cards. Both players can see them. Each works once per match.",
+        "Lock your three cards. Both players can see them. Each card rests for 10 full rounds after use.",
       ],
     ][chosen.length];
   if (phase === "setup")

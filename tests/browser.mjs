@@ -146,6 +146,8 @@ try {
   await draftCards(solo,["banish","challenger","sacrifice"]);
   await solo.tap('[data-spell=banish][data-state=Ready]');
   await solo.getByRole("button",{name:"Rival · D20",exact:true}).tap();
+  await solo.waitForSelector('[data-spell=banish][data-state="Back R12"]');
+  await solo.waitForSelector('[data-spell=nullify][data-state="Back R12"]');
   await solo.tap('[data-spell=challenger][data-state=Ready]');
   await solo.getByRole("button",{name:"Both · D12 · 6g each",exact:true}).tap();
   await solo.waitForSelector('#human [data-d="12"].locked:disabled');

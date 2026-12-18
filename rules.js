@@ -1,5 +1,5 @@
 import { defaults, dice } from "./config.js";
-import { powers } from "./abilities.js?v=15";
+import { powers } from "./abilities.js?v=16";
 
 export function cooldownTable(rules) {
   const rows = dice.map((d) => {
@@ -26,7 +26,7 @@ export function rulebook({ ranked = false } = {}) {
     <p><b>${defaults.start} gold each · ${defaults.roundLimit} rounds${ranked ? " maximum" : " by default"}</b></p>
     <p>Win by leaving your rival unable to summon next round, or finish with more gold at the round limit.</p>
     <details open><summary>How to play</summary>
-      <p><b>Choose your cards.</b> Pick three different abilities in secret from twelve cards. There are 220 combinations. Both sets become public once locked. Each card can be used once per match. Spent cards stay visible.</p>
+      <p><b>Choose your cards.</b> Pick three different abilities in secret from twelve cards. There are 220 combinations. Both sets become public once locked. Each card rests for 10 full rounds after use. Play it in round 1 and it returns in round 12. Both sides can see when each card returns.</p>
       <p><b>Before summoning.</b> You can restore a die, banish one, or force a shared summon. Challenger charges both sides immediately. Locked and frozen dice count toward your one to three slots.</p>
       <p><b>Initial Summon.</b> Choose one to three different available dice you can afford. Tap again to deselect before confirming. Confirmed dice and payments are locked. Voluntary payments stay secret until Raise.</p>
       <p><b>Raise.</b> See both initial bets, then add dice once or pass. During All In you must fill open slots while you can afford another die, counting credit. A full hand passes automatically. The three-die limit still applies. Your secret selections, credit and raise stay secret until Fight.</p>
@@ -36,7 +36,7 @@ export function rulebook({ ranked = false } = {}) {
     <details><summary>Dice costs and cooldowns</summary>
       ${cooldownTable(defaults)}
       <p>Cooldowns count complete rounds after use. D4, D6 and D8 are ready every round. A D20 used in round 1 sits out rounds 2–4 and returns in round 5.</p>
-      <p>Both racks show remaining cooldowns. Banish blocks a die for this round and two more. Normal cooldowns start after use, even on wins, ties or refunds. No cooldown exceeds three rounds.</p>
+      <p>Both racks show remaining cooldowns. Banish blocks a die for this round and two more. Normal cooldowns start after use, even on wins, ties or refunds. Die cooldowns last at most three rounds. Resurrection only restores dice.</p>
     </details>
     <details id="abilities"><summary>Special abilities and reactions</summary>
       <p>Use pre-summon cards before choosing dice. Pre-roll cards follow Raise. You can combine multiple abilities in one round. The starting player alternates each round. Take turns until both players pass or run out of eligible cards. Passing ends your actions for that window, but you can still react.</p>
@@ -46,7 +46,7 @@ export function rulebook({ ranked = false } = {}) {
             `<p><b>${name} · ${phase}</b><br>${desc}</p>`,
         )
         .join("")}
-      <p>Nullify interrupts before an effect resolves. A second Nullify cancels the first and restores the original effect. All played cards are spent.</p>
+      <p>Nullify interrupts before an effect resolves. A second Nullify cancels the first and restores the original effect. Every card played, including a cancelled card and Nullify itself, enters cooldown.</p>
       <p>Fortune’s Favor resolves before Sabotage. Sabotage breaks ties by hand order. A frozen die cannot be rerolled and can satisfy the next initial summon by itself. A bonus D6 can join a regular D6.</p>
       <p>Sacrifice removes both rolls and cancels pending freezes and refunds on those dice. Their costs stay in the pot. Freeze, All In and High Stakes require another scheduled round. High Stakes cannot stack.</p>
     </details>

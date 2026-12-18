@@ -943,10 +943,9 @@ input[readonly] {
 .spell[data-state="Held"] {
   opacity: 0.69;
 }
-.spell[data-state="Spent"] {
+.spell[data-state^="Back R"] {
   filter: grayscale(1);
-  opacity: 0.55;
-  text-decoration: line-through;
+  opacity: 0.76;
 }
 #online .belt .spell,
 .belt .spell {

@@ -65,7 +65,7 @@ test("private draft, exact selection, private pre-roll target and stage enforcem
   assert.equal(visible({ board: b, seat: 1 }).other.dice, undefined);
   assert.throws(() => use(b, 0, "fortune", 0));
   assert.throws(() => use(b, 0, "sabotage", 1));
-  assert.deepEqual(draft().g.spent, [[], []]);
+  assert.deepEqual(draft().g.readyAt, [{}, {}]);
 });
 test("favor keeps best, sabotage rerolls only the highest after favor", () => {
   const b = start(pre, pre);
@@ -155,7 +155,7 @@ test("reaction pauses and consumes both cards without leaking target", () => {
   assert.equal(b.g.players[0].fortune, undefined);
   assert.throws(() => pass(b, 0));
   use(b, 1, "nullify");
-  assert.deepEqual(b.g.spent, [["fortune"], ["nullify"]]);
+  assert.deepEqual(b.g.readyAt, [{fortune:12}, {nullify:12}]);
   assert.equal(b.g.players[0].fortune, undefined);
   pass(b, 0);
   assert.equal(b.g.phase, "post");
@@ -313,7 +313,7 @@ test("every ranked opponent plays abilities and the roster uses all twelve", () 
         );
       }
       assert.equal(b.g.phase, "over");
-      for (const id of b.g.spent[1]) {
+      for (const id of Object.keys(b.g.readyAt[1])) {
         used.add(id);
         played.add(id);
       }
@@ -388,7 +388,7 @@ test("Reinforcements requires three remaining gold even with unused credit", () 
   for (const i of [0, 1]) send(b, i, { add: [], pay: 0 });
   assert.deepEqual(targets(view(b.g, 0), "reinforce"), []);
   assert.throws(() => use(b, 0, "reinforce"));
-  assert.deepEqual(b.g.spent[0], []);
+  assert.deepEqual(b.g.readyAt[0], {});
 });
 
 test("Reinforcements can spend the last 3g and a loss includes the fee", () => {
@@ -446,7 +446,7 @@ test("all 220 distinct loadouts lock, remain public and reset", () => {
         const deck = [a, b, c];
         const game = start(deck, deck);
         assert.deepEqual(view(game.g, 1).cards, [deck, deck]);
-        assert.deepEqual(game.g.spent, [[], []]);
+        assert.deepEqual(game.g.readyAt, [{}, {}]);
         sets.add(deck.join(","));
       }
     }
@@ -643,4 +643,44 @@ test("All In counts a free frozen slot and allows a hold when no die is affordab
   assert.deepEqual(b.g.players[0].dice, [8, 10]);
   assert.equal(b.g.players[0].gold, 1);
   assert.equal(b.g.players[1].gold, 0);
+});
+
+test("a cancelled card and Nullify return after ten complete rounds, including across reloads", () => {
+  let b = start(pre, ["nullify", "resurrection", "divine"], { ...defaults, start: 200 });
+  for (let round = 1; round <= 12; round++) {
+    assert.equal(b.g.round, round);
+    hands(b, [4], [4]);
+    assert.equal(b.g.phase, "pre");
+    if (round === 1 || round === 12) {
+      use(b, 0, "fortune", 0);
+      assert.equal(b.g.phase, "react");
+      b = JSON.parse(JSON.stringify(b));
+      use(b, 1, "nullify");
+      for (const seat of [0, 1]) {
+        const publicState = visible({ board: b, seat });
+        assert.deepEqual(publicState.readyAt, [
+          { fortune: round + 11 },
+          { nullify: round + 11 },
+        ]);
+      }
+    }
+    assert.throws(() => use(b, 0, "fortune", 0));
+    assert.deepEqual(targets(view(b.g, 0), "sabotage"), [null]);
+    pass(b, 0);
+    pass(b, 1);
+  }
+  assert.deepEqual(draft().g.readyAt, [{}, {}]);
+});
+
+test("a post-roll cooldown starts on cast, independently for each player", () => {
+  const b = start(post, post);
+  hands(b, [4], [4]);
+  use(b, 0, "reinforce");
+  assert.deepEqual(targets(view(b.g, 1), "reinforce"), [null]);
+  pass(b, 1);
+  assert.throws(() => use(b, 0, "reinforce"));
+  pass(b, 0);
+  hands(b, [4], [4]);
+  use(b, 1, "reinforce");
+  assert.deepEqual(b.g.readyAt, [{ reinforce: 12 }, { reinforce: 13 }]);
 });

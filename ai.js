@@ -148,7 +148,7 @@ export function choose(name, v, m = {}, rand = Math.random) {
     ? prediction(v, m, adaptive)
     : null;
   const canPlay = (id) =>
-    v.cards?.[v.seat]?.includes(id) && !v.spent[v.seat].includes(id);
+    v.cards?.[v.seat]?.includes(id) && (v.readyAt?.[v.seat][id] ?? 0) <= v.round;
   const favor = canPlay("fortune"),
     insurance = canPlay("divine");
   const sacrifice = deceptive && rand() < 0.19;

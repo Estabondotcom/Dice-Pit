@@ -1,6 +1,6 @@
-import { tutorial } from "./tutorial.js?v=15";
-import { rulebook } from "./rules.js?v=15";
-import {draftHTML,belt,special,windowHTML,cardClick,notes,details,afterRoll,flash,status as cardStatus,closeCard} from "./cards.js?v=15";
+import { tutorial } from "./tutorial.js?v=16";
+import { rulebook } from "./rules.js?v=16";
+import {draftHTML,belt,special,windowHTML,cardClick,notes,details,afterRoll,flash,status as cardStatus,closeCard} from "./cards.js?v=16";
 const picks=new Map();
 function chosen(s){
   if(!picks.has(s.room))picks.set(s.room,[]);
@@ -354,6 +354,7 @@ function renderMatch(s) {
   const title = { summon: "Initial summon", raise: "Raise", result: "Results" };
   $("phase").textContent = "Round " + current.round + " / " + s.r.roundLimit +
     " · " + (ended ? "Game over" : title[current.phase]);
+  const cardView = reviewing ? { ...s, round: current.round, waiting: true } : s;
   const player = (p, label, i) =>
     `<strong>${portrait(i, i ? s.opponentAvatar : s.avatar)}${label} · ${coin}${p.gold}</strong>${playing ? (i && phase === "summon" ? " · Bet hidden" : " · Paid " + (p.initial + (p.raise || 0))) : ""}`;
   const label = (i) => (i === seat ? "You" : opponent);
@@ -420,12 +421,12 @@ function renderMatch(s) {
     "</div>" +
     player(other, opponent, 1) +
     botLabel(s.bot) +
-    belt(s,true) + (playing ? rack(other, true, s) : "") +
+    belt(cardView,true) + (playing ? rack(other, true, s) : "") +
     '<div id="arena">' +
     center +
     "</div>" +
     player(self, s.me, 0) +
-    belt(reviewing?{...s,waiting:true}:s) + (playing ? rack(self, false, s) : "") +
+    belt(cardView) + (playing ? rack(self, false, s) : "") +
     controls +
     (ended ? deltaLabel(s.delta) + recordLine(s.record) + button("lobby", "Return to lobby", true) : "") +
     (!ended
@@ -582,7 +583,7 @@ page.onsubmit = (e) => {
 page.onclick = (e) => {
   if(!busy && state?.phase && e.target.closest("[data-spell],[data-pick],[data-lock],[data-pass]")){
     const snapshot=state;
-    cardClick(e,screen(snapshot).phase==="result"?{...snapshot,waiting:true}:snapshot,chosen(snapshot),input=>run(()=>sync("play",{
+    cardClick(e,screen(snapshot).phase==="result"?{...snapshot,round:screen(snapshot).round,waiting:true}:snapshot,chosen(snapshot),input=>run(()=>sync("play",{
       ...input,step:snapshot.step,round:snapshot.round,phase:snapshot.phase
     })));
     return;

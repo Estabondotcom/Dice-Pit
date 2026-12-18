@@ -15,7 +15,7 @@ For local development run `python3 -m http.server 8000` in this folder and open 
 
 ## Special abilities
 
-Every new match starts with a private choice of three distinct cards from twelve (220 combinations). Both sets become public when locked. Tap a card for its text and available targets. Each card can be spent once. New matches restore the entire selection. Pre-summon decisions happen before either secret choice. Only public effects are visible to the opponent.
+Every new match starts with a private choice of three distinct cards from twelve (220 combinations). Both sets become public when locked. Tap a card for its text and available targets. Each ability has an independent 10-round cooldown. A card used in round 1 is unavailable through round 11 and returns in round 12. Both sides see the return round. Starting a new match clears all timers. Pre-summon decisions happen before either secret choice. Only public effects are visible to the opponent.
 
 - **Resurrection** clears one cooldown on either side before summoning. It does not pay for or summon a die.
 - **Challenger** locks a die available to both sides into a normal slot for each. Each player pays immediately. These public payments count toward the initial contributions.
@@ -27,7 +27,7 @@ Every new match starts with a private choice of three distinct cards from twelve
 - **Reinforcements** costs 3 gold from your balance, paid into the pot only when the ability resolves. High Stakes doubles the fee to 6 gold. It adds a bonus D6 outside the slot limit. It can coexist with a normal D6 and has no separate cooldown. A maximum roll refunds 3 gold. Divine Intervention can refund the full price instead.
 - **High Stakes** doubles paid summons next round only. It cannot stack. Freeze, All In and High Stakes require another scheduled round.
 - **Divine Intervention** refunds the targeted die’s full price, including any doubling. Critical refunds use the normal base cost. A die receives at most one refund. Guaranteed refunds and frozen reserves take priority over experimental critical multipliers.
-- **Nullify** pauses an opposing activation. Cancel the card or let it resolve. A second Nullify can counter the first, restoring the original effect. All played cards are spent.
+- **Nullify** pauses an opposing activation. Cancel the card or let it resolve. A second Nullify can counter the first, restoring the original effect. Every card played, including a cancelled card and Nullify itself, enters cooldown.
 
 Pre-roll decisions follow the raise. Post-roll decisions happen before payouts. The opening seat alternates each round. Players take turns until both have passed or run out of eligible cards. Passing closes that window for you, but you may still respond with Nullify. Simulations let you toggle abilities to compare against the original benchmarks.
 

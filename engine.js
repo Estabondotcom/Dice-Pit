@@ -36,7 +36,11 @@ export function view(g, i) {
   const cards = g.cards
     ? {
         cards: g.cards,
-        spent: g.spent,
+        readyAt: g.readyAt,
+        // Older clients and saved matches use an array of unavailable cards.
+        spent: g.readyAt
+          ? g.readyAt.map(times => Object.keys(times).filter(id => times[id] > round))
+          : g.spent,
         stakes: g.stakes,
         nextStakes: g.nextStakes,
         allIn: g.allIn,

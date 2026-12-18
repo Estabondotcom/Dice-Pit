@@ -1,6 +1,6 @@
 import { held, freezes, removed, canAdd } from "./engine.js";
 import { dice } from "./config.js";
-import { powers, targets, reinforcementCost } from "./abilities.js?v=15";
+import { powers, targets, reinforcementCost } from "./abilities.js?v=16";
 import { die } from "./art.js";
 
 const cube =
@@ -77,7 +77,7 @@ export function card(id, attrs, small = false) {
   return `<button type="button" class="spell" style="--ink:${art[id][0]}" title="${powers[id].join(" · ")}" ${attrs}>${face(id, small)}</button>`;
 }
 export function draftHTML(chosen, waiting) {
-  return `<div class="draft"><h2>Choose three abilities</h2><p>Pick 3 of 12. Each works once. Both sets become public when locked.</p><div class="deck">${Object.keys(
+  return `<div class="draft"><h2>Choose three abilities</h2><p>Pick 3 of 12. Each card has a 10-round cooldown. Both sets become public when locked.</p><div class="deck">${Object.keys(
     powers,
   )
     .map((id) =>
@@ -96,7 +96,8 @@ export function belt(s, other = false) {
     '<div class="belt">' +
     s.cards[i]
       .map((id) => {
-        const spent = s.spent[i].includes(id);
+        const readyAt = s.readyAt?.[i][id];
+        const cooling = readyAt > s.round;
         const ready = !other && targets(s, id).length;
         const short =
           !other &&
@@ -105,7 +106,7 @@ export function belt(s, other = false) {
           s.self.gold < reinforcementCost(s);
         return card(
           id,
-          `data-spell="${id}" data-side="${i}" data-state="${spent ? "Spent" : short ? `Need ${reinforcementCost(s)}g` : ready ? "Ready" : "Held"}"`,
+          `data-spell="${id}" data-side="${i}" data-state="${cooling ? `Back R${readyAt}` : short ? `Need ${reinforcementCost(s)}g` : ready ? "Ready" : "Held"}"`,
           true,
         );
       })
@@ -295,7 +296,7 @@ export function cardClick(event, s, chosen, send) {
     }
     const deck = b.closest(".draft");
     deck.querySelector("p").textContent =
-      "Pick 3 of 12. Each works once. Both sets become public when locked.";
+      "Pick 3 of 12. Each card has a 10-round cooldown. Both sets become public when locked.";
     b.setAttribute("aria-pressed", chosen.includes(id));
     const lock = deck.querySelector("[data-lock]");
     lock.disabled = chosen.length !== 3;
@@ -311,8 +312,12 @@ export function cardClick(event, s, chosen, send) {
       popup.className = "spell-detail";
       document.body.append(popup);
     }
+    const readyAt = s.readyAt?.[+b.dataset.side][id];
+    const status = readyAt > s.round
+      ? "On cooldown · Available again in round " + readyAt
+      : b.dataset.state + " · 10-round cooldown after use";
     popup.innerHTML =
-      `<div class="spell" style="--ink:${art[id][0]}">${face(id)}</div><p>${b.dataset.state}</p>` +
+      `<div class="spell" style="--ink:${art[id][0]}">${face(id)}</div><p>${status}</p>` +
       options
         .map((j, k) => {
           const text = targetLabel(s, id, j);

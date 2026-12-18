@@ -15,6 +15,7 @@ import {
 } from "./engine.js";
 import { choose, observe } from "./ai.js";
 
+export const abilityCooldown = 10;
 export const reinforcementCost = (state) => (state.stakes ? 6 : 3);
 export const powers = {
   fortune: [
@@ -75,12 +76,12 @@ export const powers = {
   nullify: [
     "Nullify",
     "Reaction",
-    "Cancel the opposing ability before it takes effect. Both cards are spent.",
+    "Cancel the opposing ability before it takes effect. Both cards enter cooldown.",
   ],
 };
 const ids = Object.keys(powers);
 export const available = (g, i, id) =>
-  g.cards[i]?.includes(id) && !g.spent[i].includes(id);
+  g.cards[i]?.includes(id) && (g.readyAt?.[i][id] ?? 0) <= g.round;
 export function targets(s, id) {
   const { self: p, other: o, phase, r, seat: i } = s;
   if (!s.cards || s.waiting || !available(s, i, id)) return [];
@@ -159,7 +160,7 @@ export function draft(r) {
   Object.assign(g, {
     phase: "draft",
     cards: [null, null],
-    spent: [[], []],
+    readyAt: [{}, {}],
     baseCost: { ...g.r.cost },
     events: [],
     step: 0,
@@ -467,7 +468,9 @@ function card(b, i, input, rng) {
     }
   } else {
     check(targets(view(g, i), id).includes(j), "Invalid ability or target.");
-    g.spent[i].push(id);
+    // Start on declaration, even if a reaction later cancels the effect.
+    g.readyAt ??= [{}, {}];
+    g.readyAt[i][id] = g.round + abilityCooldown + 1;
     g.events.push({
       actor: i,
       id,
