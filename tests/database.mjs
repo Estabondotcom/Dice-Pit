@@ -31,6 +31,7 @@ await db.exec(
 );
 await db.exec(fs.readFileSync("supabase/migrations/202612160006_decisive_timeouts.sql", "utf8"));
 await db.exec(fs.readFileSync("supabase/migrations/202612160007_summoner_avatars.sql", "utf8"));
+await db.exec(fs.readFileSync("supabase/migrations/202612160008_campaign.sql", "utf8"));
 const [a, b, c] = (
   await db.query(
     "insert into auth.users select gen_random_uuid(),i||'@example.org',now() from generate_series(1,3)i returning id",
@@ -206,5 +207,49 @@ assert.equal(resolved.board.g.winner, x > y ? 0 : 1);
 assert.deepEqual((await rpc(b, "poll", "", equal)).timeoutRolls, rolls);
 assert.deepEqual(await stats(a), resolved.record);
 assert.ok((await rpc(a, "poll")).leaders.every(r => !("draws" in r)));
-console.log("database tests passed");
-await db.close();
+import { ladder } from "../supabase/functions/tavern/opponents.js";
+import { companion } from "../abilities.js";
+assert.equal(new Set(ladder.map(bot => bot.name)).size, 12);
+assert.ok(ladder.every((bot,i) => !i || ladder[i-1].rating < bot.rating));
+const startStage = stage => rpc(a,"campaign","",null,null,{
+  ...companion(ladder[stage-1]), stage,
+});
+async function finishStage(stage, winner) {
+  const duel = await startStage(stage);
+  assert.equal(duel.stage,stage);
+  assert.equal(duel.bot.name,ladder[stage-1].name);
+  assert.equal((await startStage(stage)).room,duel.room);
+  duel.board.g.phase="over";
+  duel.board.g.winner=winner;
+  const save = () => rpc(a,"save","",duel.room,0,duel.board);
+  const result = await save();
+  await assert.rejects(save(), /Retry/);
+  assert.equal(result.campaign.wins,stage-winner);
+  return result.campaign;
+}
+await assert.rejects(startStage(2),/Retry/);
+await assert.rejects(rpc(a,"avatar","Golden"),/members_avatar_check/);
+const randomRoom = (await startBot()).room;
+await finishStage(1,0);
+assert.equal((await finishStage(2,1)).losses,1);
+for(let stage=2;stage<=12;stage++) {
+  const run=await finishStage(stage,0);
+  assert.equal(run.golden,stage===12);
+  assert.equal(run.celestial,false);
+}
+assert.equal((await rpc(a,"avatar","Golden")).avatar,"Golden");
+await assert.rejects(rpc(a,"avatar","Celestial"),/members_avatar_check/);
+assert.equal((await rpc(a,"resetCampaign")).campaign.losses,0);
+for(let stage=1;stage<=12;stage++)
+  assert.equal((await finishStage(stage,0)).celestial,stage===12);
+await rpc(a,"avatar","Celestial");
+await rpc(a,"resetCampaign");
+await startStage(1);
+const beforeReset=await stats(a);
+const reset=await rpc(a,"resetCampaign");
+assert.equal(reset.record.losses,beforeReset.losses+1);
+assert.equal(reset.avatar,"Celestial");
+assert.deepEqual(reset.campaign,{wins:0,losses:0,golden:true,celestial:true});
+assert.equal((await startBot()).room,randomRoom);
+assert.equal((await rpc(b,"poll")).campaign.golden,false);
+console.log("database and campaign tests passed");await db.close();

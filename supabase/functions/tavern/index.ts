@@ -1,5 +1,6 @@
 import { computerGame, play, visible } from "./match.js";
-import { draft } from "../../../abilities.js";
+import { ladder } from "./opponents.js";
+import { companion, draft } from "../../../abilities.js";
 const url = Deno.env.get("SUPABASE_URL")!;
 const admin = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const anon = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -29,7 +30,10 @@ async function rpc(name: string, data: object) {
       throw new Error("Player unavailable");
     throw new Error("Database unavailable.");
   }
-  return res.json();
+  const result = await res.json();
+  if (result?.games && result.campaign)
+    result.campaign.rivals = ladder.map(({ name, rating }) => ({ name, rating }));
+  return result;
 }
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers });
@@ -96,6 +100,15 @@ Deno.serve(async (req) => {
       );
     const random = () =>
       crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
+    if (op === "campaign") {
+      const state = await rpc("lobby", { actor, op: "poll" });
+      const step = state.campaign?.wins;
+      if (!ladder[step]) return respond(visible(state));
+      const payload = { ...companion(ladder[step], undefined, random), stage: step + 1 };
+      return respond(visible(await rpc("lobby", { actor, op, payload })));
+    }
+    if (op === "resetCampaign")
+      return respond(visible(await rpc("lobby", { actor, op })));
     if (op === "computer") {
       return respond(
         visible(

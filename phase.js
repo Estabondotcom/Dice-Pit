@@ -1,5 +1,5 @@
 import { bannerSound } from "./sound.js";
-import { portrait } from "./art.js";
+import { portrait } from "./art.js?v=2";
 
 // The game resolves independently. Only the reveal waits for the Fight banner.
 const blade = angle => `<g transform="rotate(${angle} 50 50)">

@@ -8,7 +8,8 @@ Dice Pit opens in the multiplayer lobby after sign-in. Choose [Solo game](https:
 
 - [Play the guided tutorial](https://estabondotcom.github.io/Dice-Pit/solo.html?tutorial). New accounts get an invitation. Anyone can replay it from **Tutorial** beside **Solo game**. Three scripted rounds against Sven cover credit, a comeback with Reinforcements and a win with Fortune’s Favor. Highlighted controls guide each move. The tutorial never changes your record.
 - **Rules** in the lobby or solo header opens the card reference, examples, payout rules and win conditions.
-- **Lobby** lets you challenge offline players or start a ranked match against one of nine computer opponents. Resume online matches in **My games**. **Summoner** shows your rating, results and avatar options.
+- **Lobby** lets you challenge offline players or start a ranked match against one of twelve computer opponents. Resume online matches in **My games**. **Summoner** shows your rating, results and avatar options.
+- **Campaign** takes you through all 12 ranked rivals from Nell to Nyx. **Return to campaign** resumes your saved duel or starts the next one. After a loss, retry that rival. Beat all 12 for the Golden robe. Finish a run without a campaign loss for both the Golden and Celestial robes. Equip them in **Summoner**. **Reset campaign** starts a new run and forfeits any open campaign duel. Your record and rewards stay on your account.
 
 ## Publish on GitHub Pages
 

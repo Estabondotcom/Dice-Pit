@@ -6,7 +6,7 @@ Open [the multiplayer lobby](https://estabondotcom.github.io/Dice-Pit/). The ori
 
 Use the existing Dice-pit project (`rsbevtsqvvyukcbkhejz`). The browser uses the project's public publishable key. Administrative credentials belong only in the server environment.
 
-1. Apply [the Tavern migration](supabase/migrations/202612150001_tavern.sql), [username registration](supabase/migrations/202612150002_username_signup.sql), [asynchronous games](supabase/migrations/202612160003_async_games.sql), [player directory](supabase/migrations/202612160004_player_directory.sql), [ranked games](supabase/migrations/202612160005_ranked_computers.sql), [timeout decisions](supabase/migrations/202612160006_decisive_timeouts.sql) and [Summoner avatars](supabase/migrations/202612160007_summoner_avatars.sql) in order once through the project's SQL Editor or a Supabase migration. Check migration history first if GitHub integration has already applied it.
+1. Apply [the Tavern migration](supabase/migrations/202612150001_tavern.sql), [username registration](supabase/migrations/202612150002_username_signup.sql), [asynchronous games](supabase/migrations/202612160003_async_games.sql), [player directory](supabase/migrations/202612160004_player_directory.sql), [ranked games](supabase/migrations/202612160005_ranked_computers.sql), [timeout decisions](supabase/migrations/202612160006_decisive_timeouts.sql), [Summoner avatars](supabase/migrations/202612160007_summoner_avatars.sql) and [campaign](supabase/migrations/202612160008_campaign.sql) in order once through the project's SQL Editor or a Supabase migration. Check migration history first if GitHub integration has already applied it.
 2. Deploy the `tavern` Edge Function from this checkout. With the Supabase CLI signed in, run `supabase functions deploy tavern --project-ref rsbevtsqvvyukcbkhejz --no-verify-jwt`. The public health and password endpoints have no user JWT. The function authenticates every game request with Supabase Auth before deriving the player's ID. Supabase supplies SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY on the server. The client never needs these private credentials. Redeploy the function whenever abilities.js, engine.js, ai.js or config.js changes.
 3. In Authentication → URL Configuration add `https://estabondotcom.github.io/Dice-Pit/online.html` to allowed redirect URLs. Keep email confirmation off for immediate username registration. Recovery addresses are unverified, so only use your own address. Configure custom SMTP to deliver password resets outside the organization. Supabase's built-in sender is limited to authorized team addresses. Configure rate limits and monitor abuse before a public launch.
 4. Test with two accounts on separate devices or browser profiles. Register one with a recovery address and one without. Test signing out and back in by username. Test password recovery with the supplied address. Challenge the other player, accept, lock three cards each, confirm both summoning stages, test Nullify, compare payouts, reload during a cooldown and test surrender. Verify that neither player can read the other's pending selections.
@@ -47,21 +47,24 @@ The lobby refreshes about every nine seconds and open matches every three second
 
 ## Ranked games
 
-Choose **Play Computer** from Lobby or My games. A randomly chosen opponent commits privately before your initial summon and raise. It uses public game information and its own hand to choose card plays. Each player has one open computer match. Returning resumes that match. Each opponent keeps a fixed profile, but learns about your prior hands only within the current match.
+Choose **Play Computer** from Lobby or My games. A randomly chosen opponent commits privately before your initial summon and raise. It uses public game information and its own hand to choose card plays. Each player can have one random match and one campaign match open at the same time. Returning resumes that match. Each opponent keeps a fixed profile, but learns about your prior hands only within the current match.
 
 | Opponent | Difficulty | Style | Elo benchmark |
 |---|---|---|---:|
-| Sven | Easy | Aggressive | 800 |
+| Nell | Easy | Random | 700 |
 | Pip | Easy | Conservative | 750 |
+| Sven | Easy | Aggressive | 800 |
+| Rowan | Easy | Deceiver | 850 |
 | Mara | Medium | Deceiver | 1000 |
 | Borin | Medium | Aggressive | 1050 |
+| Iona | Medium | Tactical | 1100 |
+| Garrick | Medium | Aggressive | 1150 |
 | Astrid | Hard | Tactical | 1200 |
 | Vesper | Hard | Adaptive | 1250 |
-| Rowan | Easy | Deceiver | 850 |
-| Iona | Medium | Tactical | 1100 |
 | Rook | Hard | Adaptive | 1300 |
+| Nyx | Hard | Adaptive | 1350 |
 
-Rowan pairs Freeze with Fortune’s Favor and Reinforcements. Iona uses Divine Intervention, Resurrection and High Stakes. Rook picks Freeze, Sabotage and Nullify. Other profiles vary their cards between matches.
+Rowan pairs Freeze with Fortune’s Favor and Reinforcements. Iona uses Divine Intervention, Resurrection and High Stakes. Rook picks Freeze, Sabotage and Nullify. Nell uses Fortune’s Favor, Reinforcements and Divine Intervention. Garrick combines High Stakes, All In and Challenger. Nyx uses Banish, Sacrifice and Nullify. Other profiles vary their cards between matches.
 
 Easy and Medium opponents sometimes overlook a third die for a round. Hard opponents consider the full set of legal hands. These ratings are initial design estimates. All rolls and costs follow the same official rules.
 

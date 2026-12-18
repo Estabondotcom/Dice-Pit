@@ -70,7 +70,22 @@ export const roster = [
     mistake: 0,
     deck: ["freeze", "sabotage", "nullify"],
   },
+  {
+    name: "Nell", difficulty: "Easy", style: "Random", rating: 700,
+    mistake: 0.85, deck: ["fortune", "reinforce", "divine"],
+  },
+  {
+    name: "Garrick", difficulty: "Medium", style: "Aggressive", rating: 1150,
+    mistake: 0.1, deck: ["stakes", "allin", "challenger"],
+  },
+  {
+    name: "Nyx", difficulty: "Hard", style: "Adaptive", rating: 1350,
+    mistake: 0, deck: ["banish", "sacrifice", "nullify"],
+  },
 ];
+
+// Keep the random match pool independent of the campaign order.
+export const ladder = [...roster].sort((a, b) => a.rating - b.rating);
 
 export function planMove(board, rng) {
   const { g, bot, model } = board;

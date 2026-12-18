@@ -31,6 +31,7 @@ await db.exec(
 );
 await db.exec(fs.readFileSync("supabase/migrations/202612160006_decisive_timeouts.sql", "utf8"));
 await db.exec(fs.readFileSync("supabase/migrations/202612160007_summoner_avatars.sql", "utf8"));
+await db.exec(fs.readFileSync("supabase/migrations/202612160008_campaign.sql", "utf8"));
 const [a, b] = [crypto.randomUUID(), crypto.randomUUID()];
 await db.exec("set role authenticated");
 await assert.rejects(
@@ -479,6 +480,23 @@ try {
   assert.equal(await bob.getAttribute('[aria-pressed="true"]', "data-color"), "Indigo");
   assert.ok(await bob.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   console.log("local human and ranked computer browser tests passed");
+  await bob.tap("[data-op=journey]");
+  await bob.waitForSelector(".campaign");
+  assert.equal(await bob.locator(".campaign li").count(),12);
+  assert.match(await bob.innerText(".campaign h3"),/Nell/);
+  assert.ok(await bob.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await bob.tap("[data-op=campaign]");
+  await bob.waitForSelector(".deck");
+  await bob.tap("[data-op=lobby]");
+  await bob.tap("[data-op=journey]");
+  await bob.tap("text=Return to campaign");
+  await bob.waitForSelector(".deck");
+  await bob.tap("[data-op=resign]");
+  await bob.tap("text=Return to campaign");
+  await bob.waitForSelector("text=0 / 12 defeated · 1 loss");
+  await bob.tap("[data-op=resetCampaign]");
+  await bob.waitForSelector("text=0 / 12 defeated · 0 losses");
+  console.log("campaign touchscreen tests passed");
 } finally {
   await browser.close();
   await db.close();

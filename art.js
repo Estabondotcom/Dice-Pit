@@ -12,15 +12,25 @@ export const pile =
     .join("") +
   "</div>";
 export const cloaks = {
+  Golden: "#e6a126", Celestial: "#47359a",
   Red: "#df433c", Orange: "#f6872b", Yellow: "#ffda40", Green: "#3bb665",
   Blue: "#418def", Indigo: "#5649ca", Violet: "#bd65ed",
   White: "#fffaf0", Grey: "#999da6", Teal: "#539fa0",
 };
 export function portrait(i, color) {
+  const trim = color === "Golden" ? `
+    <path fill="#fff09a" stroke="#9c5416" d="M16 13l10 5 6-14 6 14 10-5-5 13-11-7-11 7Z"/>
+    <path fill="#a23220" d="M32 9l3 6-3 3-3-3Z"/>
+    <path stroke="#fff2aa" stroke-width="3" fill="none" d="M15 44l12 13M49 44L37 57M16 34l5-10M48 34l-5-10"/>`
+    : color === "Celestial" ? `
+    <ellipse cx="32" cy="14" rx="20" ry="7" fill="none" stroke="#90f7ff" stroke-width="2"/>
+    <path fill="#ecffff" d="M32 2l2 7 6 2-6 2-2 7-2-7-6-2 6-2Z"/>
+    <path fill="none" stroke="#7adfff" d="M16 48l7-2 3 9M48 48l-7-2-3 9"/>
+    <g fill="#fff">${[[16,48],[23,46],[26,55],[48,48],[41,46],[38,55],[19,31],[45,31]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="1.6"/>`).join("")}</g>` : "";
   return (
     '<svg class="avatar" viewBox="0 0 64 64" style="color:' +
     (Object.hasOwn(cloaks, color) ? cloaks[color] : i ? "#bc543e" : cloaks.Teal) +
-    '"><circle cx="32" cy="32" r="30" fill="#171414" stroke="#ae8956" stroke-width="2"/><path fill="currentColor" d="M9 49L17 41 14 36Q20 10 32 7Q46 11 50 36L47 41 55 49Q32 73 9 49"/><path fill="#101315" d="M18 36Q22 23 32 18Q43 24 46 36L32 51Z"/><path fill="#ffe5a6" d="M23 31l7 2-3 1ZM41 31l-7 2 3 1Z"/><path stroke="#edc988" fill="none" d="M15 37L32 52 49 37M20 32L32 18 44 32"/><path fill="#e4ba73" d="M32 47l4 5-4 6-4-6Z"/></svg>'
+    '"><circle cx="32" cy="32" r="30" fill="#171414" stroke="#ae8956" stroke-width="2"/><path fill="currentColor" d="M9 49L17 41 14 36Q20 10 32 7Q46 11 50 36L47 41 55 49Q32 73 9 49"/><path fill="#101315" d="M18 36Q22 23 32 18Q43 24 46 36L32 51Z"/><path fill="#ffe5a6" d="M23 31l7 2-3 1ZM41 31l-7 2 3 1Z"/><path stroke="#edc988" fill="none" d="M15 37L32 52 49 37M20 32L32 18 44 32"/><path fill="#e4ba73" d="M32 47l4 5-4 6-4-6Z"/>' + trim + '</svg>'
   );
 }
 // Each die has one numbered face. The remaining paths shade its visible sides.

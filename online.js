@@ -1,16 +1,16 @@
 import { tutorial } from "./tutorial.js?v=17";
-import { rulebook } from "./rules.js?v=17";
+import { rulebook } from "./rules.js?v=18";
 import {draftHTML,belt,special,windowHTML,cardClick,notes,details,afterRoll,flash,status as cardStatus,closeCard} from "./cards.js?v=17";
 const picks=new Map();
 function chosen(s){
   if(!picks.has(s.room))picks.set(s.room,[]);
   return s.chosen||picks.get(s.room);
 }
-import { matchup, phaseBanner } from "./phase.js";
+import { matchup, phaseBanner } from "./phase.js?v=2";
 import { sound, setSound, unlockAudio, matchSounds } from "./sound.js";
 import { dieStatus, refreshRack } from "./rack.js";
 import { AuthClient } from "./vendor/auth.js";
-import { die, coin, cloaks, portrait, netBadge } from "./art.js";
+import { die, coin, cloaks, portrait, netBadge } from "./art.js?v=2";
 import { dice, price, defaults } from "./config.js";
 import { minimum, held, canAdd, removed } from "./engine.js";
 
@@ -179,7 +179,7 @@ function row(s) {
       roomButton(s, "decline", turn ? "Decline" : "Cancel")
     : roomButton(s, "open", done ? "Review" : turn ? "Play" : "Open", turn);
   return `<div class="member"><div><strong>${s.opponent}</strong>${botLabel(s.bot)}
- <div class="${turn ? "turn" : ""}">${status}${deltaLabel(s.delta)}</div>
+ <div class="${turn ? "turn" : ""}">${s.stage ? "Campaign " + s.stage + " · " : ""}${status}${deltaLabel(s.delta)}</div>
  <small>${invite ? "" : "Round " + s.round + " · " + (done ? "" : (s.phase==="setup"?"pre-summon":s.phase) + " · ")}${done ? dateLabel(s.changed) : "Until " + dateLabel(s.deadline)}</small></div><div>${action}</div></div>`;
 }
 let tab = "lobby";
@@ -188,7 +188,7 @@ function summoner(s, completed) {
   const ratio = losses ? (wins / losses).toFixed(2) : wins ? wins + ":0" : "—";
   const rate = wins + losses ? (100 * wins / (wins + losses)).toFixed(1) + "%" : "—";
   const color = s.avatar ?? "Teal";
-  const palette = Object.keys(cloaks).map(name =>
+  const palette = Object.keys(cloaks).filter(name => !["Golden", "Celestial"].includes(name) || s.campaign?.[name.toLowerCase()]).map(name =>
     `<button type="button" data-op="avatar" data-color="${name}" aria-pressed="${name === color}" aria-label="${name}" title="${name}">${portrait(0, name)}</button>`
   ).join("");
   return `<section class="summoner">
@@ -226,14 +226,37 @@ function directory(s) {
   <p>Offline players will see your challenge when they return. Invitations last seven days.</p>
   ${rows.join("") || "<p>No other players have registered yet.</p>"}`;
 }
+function campaign(s, active) {
+  const { wins, losses, rivals, golden, celestial } = s.campaign;
+  const next = rivals[wins];
+  const reward = (name, earned, goal) =>
+    `<div>${portrait(0, name)}<strong>${name} robe</strong><small>${earned ? "Unlocked · Summoner" : goal}</small></div>`;
+  return `<section class="campaign">
+    <h2>${next ? "The Twelve Duels" : losses ? "Campaign complete" : "Flawless victory"}</h2>
+    <p>${wins} / ${rivals.length} defeated · ${losses} ${losses === 1 ? "loss" : "losses"}</p>
+    <progress max="${rivals.length}" value="${wins}" aria-label="Opponents defeated"></progress>
+    ${next ? `<h3>${active ? "Resume" : "Next"} · ${next.name} · ${next.rating} Elo</h3>
+      ${button("campaign", wins || losses || active ? "Return to campaign" : "Start campaign", true)}
+      <p>Ranked duels · Progress saves automatically. Lose and retry the same rival.</p>`
+      : `<p>You earned the Golden robe${losses ? "" : " and the Celestial robe"}. Equip your reward in Summoner.</p>${button("summoner","Choose robe",true)}`}
+    <div class="robes">${reward("Golden",golden,"Beat all 12")}${reward("Celestial",celestial,"Beat all 12 undefeated")}</div>
+    <ol>${rivals.map(({name,rating}, i) =>
+      `<li ${i === wins ? 'aria-current="step"' : ""}><span>${i+1}. ${name}</span><small>${rating} Elo</small><b>${i < wins ? "✓ Won" : i === wins ? active ? "Playing" : "Next" : "Locked"}</b></li>`
+    ).join("")}</ol>
+    ${button("resetCampaign","Reset campaign")}
+    <p>Restart at the first rival. Earned robes and ranked results stay yours.</p>
+  </section>`;
+}
+
 function lobby(s) {
   const active = s.games
     .filter((x) => x.phase && x.phase !== "over")
     .sort((a, b) => Number(a.waiting) - Number(b.waiting));
   const invites = s.games.filter((x) => !x.phase);
   const completed = s.games.filter((x) => x.phase === "over");
-  const computer = active.find((g) => g.bot);
-  const tabs = `<div class="match-nav tabs">${button("leave", "My games", tab === "leave")}${button("lobby", "Lobby", tab === "lobby")}${button("summoner", "Summoner", tab === "summoner")}${button("rules", "Rules", tab === "rules")}</div>`;
+  const computer = active.find((g) => g.bot && !g.stage);
+  const tabs = `<div class="match-nav tabs">${button("leave", "My games", tab === "leave")}${button("lobby", "Lobby", tab === "lobby")}${s.campaign ? button("journey", "Campaign", tab === "journey") : ""}${button("summoner", "Summoner", tab === "summoner")}${button("rules", "Rules", tab === "rules")}</div>`;
+  if (tab === "journey" && s.campaign) return tabs + campaign(s, active.find(g => g.stage));
   if (tab === "rules") return tabs + rulebook({ ranked: true });
   if (tab === "summoner") return tabs + summoner(s, completed);
   const heading = tabs + `
@@ -242,7 +265,7 @@ function lobby(s) {
   ${leaderboard(s)}
   <div class="computer">
     ${button("computer", computer ? "Resume vs " + computer.opponent : "Play Computer", true)}
-    ${computer ? botLabel(computer.bot) : "<small>Ranked · 1 of 9 opponents</small>"}
+    ${computer ? botLabel(computer.bot) : "<small>Ranked · 1 of 12 opponents</small>"}
   </div>`;
   if (tab === "lobby") return heading + directory(s);
   return (
@@ -428,7 +451,7 @@ function renderMatch(s) {
     player(self, s.me, 0) +
     belt(cardView) + (playing ? rack(self, false, s) : "") +
     controls +
-    (ended ? deltaLabel(s.delta) + recordLine(s.record) + button("lobby", "Return to lobby", true) : "") +
+    (ended ? deltaLabel(s.delta) + recordLine(s.record) + (s.stage ? button("journey", "Return to campaign", true) : "") + button("lobby", "Return to lobby", !s.stage) : "") +
     (!ended
       ? "<p>" +
         (reviewing
@@ -608,7 +631,7 @@ page.onclick = (e) => {
       await sync("avatar", { color: b.dataset.color });
       return;
     }
-    if (["lobby", "leave", "summoner", "rules"].includes(op)) {
+    if (["lobby", "leave", "summoner", "rules", "journey"].includes(op)) {
       tab = op;
       if (!state.room) {
         page.innerHTML = lobby(state);
@@ -616,6 +639,14 @@ page.onclick = (e) => {
         return sync();
       }
       return sync("leave");
+    }
+    if (op === "campaign") return sync(op);
+    if (op === "resetCampaign") {
+      const open = state.games.some(g => g.stage && g.phase !== "over");
+      const warning = open ? "This surrenders your current campaign duel as a ranked loss. " : "";
+      if (confirm(warning + "Reset to the first rival? You keep earned robes and ranked results."))
+        return sync(op);
+      return;
     }
     if (op === "computer") return sync("computer");
     if (op === "open") return sync("poll", { room });
