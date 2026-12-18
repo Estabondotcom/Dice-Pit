@@ -195,15 +195,17 @@ function targetLabel(s, id, j, reacting = false) {
   const own = reacting ? s.other : s.self,
     rival = reacting ? s.self : s.other;
   const label = (mine) => (mine !== reacting ? "You" : "Rival");
+  const icon = (d, value) => reacting ? "" : die(d, value);
   const roll = (hand, k) =>
+    icon(hand.dice[k], hand.rolls?.[k] ?? hand.dice[k]) +
     "D" +
     hand.dice[k] +
     (hand.rolls ? " · " + hand.rolls[k] : "") +
     (hand.bonus === k ? " (bonus)" : "");
   if (id === "challenger")
-    return "Both · D" + j + " · " + s.r.cost[j] + "g each";
+    return icon(j) + "Both · D" + j + " · " + s.r.cost[j] + "g each";
   if (id === "banish" || id === "resurrection")
-    return label(j > 0) + " · D" + Math.abs(j);
+    return icon(Math.abs(j)) + label(j > 0) + " · D" + Math.abs(j);
   if (id === "freeze")
     return label(j < 0) + " · " + roll(j < 0 ? own : rival, j < 0 ? -1 - j : j);
   if (id === "sacrifice") {
@@ -226,16 +228,11 @@ function roster(p, r, label) {
     label +
     '</small><div class="public-rack">' +
     dice
-      .map(
-        (d) =>
-          '<span class="' +
-          (p.cd[d] ? "resting" : "") +
-          '">D' +
-          d +
-          "<br>" +
-          (p.cd[d] ? "◷ " + p.cd[d] : r.cost[d] + "g") +
-          "</span>",
-      )
+      .map((d) => {
+        const remaining = p.cd[d];
+        const info = remaining ? "◷ " + remaining : r.cost[d] + "g";
+        return `<span class="${remaining ? "resting" : ""}" role="img" aria-label="D${d}, ${remaining ? remaining + " rounds left" : r.cost[d] + " gold"}">${die(d)}${info}</span>`;
+      })
       .join("") +
     "</div>"
   );

@@ -491,6 +491,17 @@ try {
   await bob.tap("[data-op=journey]");
   await bob.tap("text=Return to campaign");
   await bob.waitForSelector(".deck");
+  await draftCards(bob, ["banish","fortune","reinforce"]);
+  await bob.waitForSelector(".public-rack .die");
+  assert.deepEqual(await bob.locator(".public-rack svg.die text").allTextContents(),
+    ["4","6","8","10","12","20","4","6","8","10","12","20"]);
+  assert.ok(await bob.locator(".public-rack .die").evaluateAll(nodes =>
+    nodes.every(node => node.getBoundingClientRect().width >= 24 && node.querySelector("path"))));
+  assert.ok(await bob.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await bob.tap('[data-spell=banish][data-state=Ready]');
+  await bob.waitForSelector('[data-target] svg.die');
+  await bob.getByRole("button",{name:"Rival · D20",exact:true}).tap();
+  await bob.waitForSelector('[data-d="20"].cool .die');
   await bob.tap("[data-op=resign]");
   await bob.tap("text=Return to campaign");
   await bob.waitForSelector("text=0 / 12 defeated · 1 loss");
