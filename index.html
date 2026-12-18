@@ -6,11 +6,11 @@
     <meta name="referrer" content="no-referrer" />
     <title>The Tavern · Dice Pit</title>
     <link rel="stylesheet" href="./style.css" />
-    <link rel="stylesheet" href="./online.css" />
+    <link rel="stylesheet" href="./online.css?v=11" />
   </head>
   <body>
     <header>
-      <nav><a href="./solo.html">Solo game</a></nav>
+      <nav class="play-links"><a href="./solo.html">Solo game</a><button id="tutorial" type="button" aria-haspopup="dialog">Tutorial</button></nav>
       <h1>Dice Pit</h1>
       <nav>
         <button id="music" aria-label="Music" title="Music">♫</button><button id="mute" aria-label="Mute sound"></button
@@ -24,7 +24,7 @@
         <p id="message" role="status"></p>
       </article>
     </main>
-    <script type="module" src="./online.js?v=10"></script>
+    <script type="module" src="./online.js?v=11"></script>
     <script type="module" src="./music.js"></script>
   </body>
 </html>

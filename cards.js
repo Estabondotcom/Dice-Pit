@@ -51,7 +51,7 @@ function face(id, small = false) {
   const [name, stage, desc] = powers[id];
   return `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${art[id][1]}</svg><b>${name}</b>${small ? "" : `<small>${stage}</small><span>${desc}</span>`}`;
 }
-function card(id, attrs, small = false) {
+export function card(id, attrs, small = false) {
   return `<button type="button" class="spell" style="--ink:${art[id][0]}" title="${powers[id].join(" · ")}" ${attrs}>${face(id, small)}</button>`;
 }
 export function draftHTML(chosen, waiting) {

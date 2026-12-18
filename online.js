@@ -1,5 +1,6 @@
+import { tutorial } from "./tutorial.js";
 import { rulebook } from "./rules.js";
-import {draftHTML,belt,special,windowHTML,cardClick,notes,details,afterRoll,flash,status as cardStatus,closeCard} from "./cards.js";
+import {draftHTML,belt,special,windowHTML,cardClick,notes,details,afterRoll,flash,status as cardStatus,closeCard} from "./cards.js?v=11";
 const picks=new Map();
 function chosen(s){
   if(!picks.has(s.room))picks.set(s.room,[]);
@@ -18,6 +19,7 @@ const key = "sb_publishable_Ztf9duzvCdEkT9Jpx9qoHw_QMD034cE";
 const redirectTo = new URL("online.html", location.href).href;
 const $ = (id) => document.getElementById(id);
 const page = $("online");
+$("tutorial").onclick = () => tutorial();
 let soundOn = true;
 try {
   soundOn = localStorage.getItem("pit-tavern-sound") !== "off";
@@ -85,6 +87,7 @@ function form(name) {
  ${login ? button("register", "Create account") + button("recover", "Forgot password?") : claim || name === "reset" ? "" : button("login", "Back to sign in")}`;
 }
 async function submit(f) {
+  const registering = mode === "register";
   const { identity, email, password, confirmation } = Object.fromEntries(
     new FormData(f),
   );
@@ -130,6 +133,7 @@ async function submit(f) {
     return;
   }
   await sync();
+  if (registering) tutorial(true);
 }
 const dateLabel = (date) =>
   new Date(date).toLocaleString(undefined, {

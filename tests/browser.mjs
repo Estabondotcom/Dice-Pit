@@ -210,7 +210,24 @@ try {
     await p.fill("[name=password]", "local-test-only");
     await p.fill("[name=confirmation]", "local-test-only");
     await p.click("form button");
+    await p.waitForSelector(".lesson");
+    assert.equal(await p.innerText(".lesson [data-next]"), "Start tutorial");
+    if (id === a) {
+      await p.tap(".lesson [data-exit]");
+    } else {
+      for (let step = 0; step < 10; step++) {
+        assert.ok(await p.locator(".lesson").evaluate(el => el.scrollWidth <= el.clientWidth));
+        if (step === 7) assert.match(await p.innerText(".lesson"), /\+11g net · 61g balance/);
+        await p.tap(".lesson [data-next]");
+      }
+    }
+    await p.waitForSelector(".lesson", { state: "detached" });
+    await p.reload();
     await p.waitForSelector("text=Welcome");
+    assert.equal(await p.locator(".lesson").count(), 0);
+    await p.tap("#tutorial");
+    assert.equal(await p.innerText(".lesson [data-next]"), "Lock these three");
+    await p.tap(".lesson [data-exit]");
     return p;
   }
   const alice = await player(a, "Alice"),
