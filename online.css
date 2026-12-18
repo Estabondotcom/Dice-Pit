@@ -264,3 +264,13 @@
   }
   #online .tabs button { padding-inline: 3px; }
 }
+
+@media (max-width: 480px) {
+  #online .tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #online .tabs button {
+    max-width: none;
+  }
+}

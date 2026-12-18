@@ -1057,3 +1057,20 @@ input[readonly] {
 .ability-window strong {
   overflow-wrap: anywhere;
 }
+
+.rulebook {
+  display: block;
+  padding: 0;
+  overflow-wrap: anywhere;
+  max-width: 42rem;
+  margin: auto;
+  text-align: left;
+  line-height: 1.5;
+}
+.rulebook summary {
+  padding: 10px 0;
+  font-weight: bold;
+}
+.rulebook .cooldowns {
+  font-size: clamp(12px, 3.6vw, 16px);
+}

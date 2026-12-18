@@ -216,6 +216,22 @@ try {
   const alice = await player(a, "Alice"),
     bob = await player(b, "Bob");
   assert.doesNotMatch(await bob.innerText(".record"), /\d+ D/);
+  await bob.tap("[data-op=rules]");
+  const rules = bob.locator(".rulebook");
+  await rules.waitFor();
+  assert.match(await rules.innerText(), /50 gold/);
+  assert.match(await rules.innerText(), /50 rounds/);
+  await rules.locator("summary", { hasText: "Dice costs" }).tap();
+  assert.equal(await rules.locator("tbody tr").count(), 6);
+  assert.match(await rules.locator("tbody tr").last().innerText(), /3 rounds.*Round 5/);
+  await rules.locator("#abilities summary").tap();
+  assert.equal(await rules.locator("#abilities b").count(), 8);
+  await rules.locator("#ranked summary").tap();
+  assert.match(await rules.innerText(), /seven days/);
+  await bob.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await bob.waitForTimeout(500);
+  assert.ok(await rules.locator("#abilities").evaluate(el => el.open));
+  assert.ok(await rules.evaluate(el => el.scrollWidth <= el.clientWidth));
   await bob.tap("[data-op=summoner]");
   await bob.waitForSelector(".profile");
   assert.equal(await bob.locator(".palette button").count(), 10);

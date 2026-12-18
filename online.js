@@ -1,3 +1,4 @@
+import { rulebook } from "./rules.js";
 import {draftHTML,belt,special,windowHTML,cardClick,notes,details,afterRoll,flash,status as cardStatus,closeCard} from "./cards.js";
 const picks=new Map();
 function chosen(s){
@@ -228,7 +229,8 @@ function lobby(s) {
   const invites = s.games.filter((x) => !x.phase);
   const completed = s.games.filter((x) => x.phase === "over");
   const computer = active.find((g) => g.bot);
-  const tabs = `<div class="match-nav tabs">${button("leave", "My games", tab === "leave")}${button("lobby", "Lobby", tab === "lobby")}${button("summoner", "Summoner", tab === "summoner")}</div>`;
+  const tabs = `<div class="match-nav tabs">${button("leave", "My games", tab === "leave")}${button("lobby", "Lobby", tab === "lobby")}${button("summoner", "Summoner", tab === "summoner")}${button("rules", "Rules", tab === "rules")}</div>`;
+  if (tab === "rules") return tabs + rulebook({ ranked: true });
   if (tab === "summoner") return tabs + summoner(s, completed);
   const heading = tabs + `
   <p>Welcome, ${s.me} · ${defaults.start} gold · ${defaults.roundLimit} rounds</p>
@@ -539,6 +541,8 @@ async function sync(op = "poll", fields = {}, returning = false) {
     if (entering) await introduce(s);
     if (!rolled && (changed || returning)) await announce(s);
   } else {
+    // Keep expanded rules, focus and scroll position during background polls.
+    if (tab === "rules" && page.querySelector(".rulebook")) return;
     page.innerHTML = lobby(s);
     if (leaders) $("leaders").open = true;
     if (past && $("past")) $("past").open = true;
@@ -595,10 +599,11 @@ page.onclick = (e) => {
       await sync("avatar", { color: b.dataset.color });
       return;
     }
-    if (["lobby", "leave", "summoner"].includes(op)) {
+    if (["lobby", "leave", "summoner", "rules"].includes(op)) {
       tab = op;
       if (!state.room) {
         page.innerHTML = lobby(state);
+        if (tab === "rules") return;
         return sync();
       }
       return sync("leave");

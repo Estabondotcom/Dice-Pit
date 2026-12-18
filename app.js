@@ -1,3 +1,4 @@
+import { cooldownTable, rulebook } from "./rules.js";
 import { matchup, phaseBanner } from "./phase.js";
 import { sound, setSound, roundSounds } from "./sound.js";
 import { dieStatus, refreshRack } from "./rack.js";
@@ -10,7 +11,7 @@ import {
   strategies,
 } from "./config.js";
 import { view, minimum } from "./engine.js";
-import { companion, move, powers } from "./abilities.js";
+import { companion, move } from "./abilities.js";
 import { draftHTML, belt, special, windowHTML, cardClick, notes, details, afterRoll, flash, status as cardStatus } from "./cards.js";
 import { die, coin, portrait, pile, netBadge } from "./art.js";
 const $ = (id) => document.getElementById(id);
@@ -518,38 +519,11 @@ function record(h) {
     "</p></details>"
   );
 }
-function cooldownTable(rules) {
-  const rows = dice.map((d) => {
-    const rounds = rules.delay[d];
-    const wait = rounds === 0 ? "None" : rounds + (rounds === 1 ? " round" : " rounds");
-    return `<tr><th scope="row">D${d}</th><td>${rules.cost[d]}g</td><td>${wait}</td><td>Round ${2 + rounds}</td></tr>`;
-  });
-  return `<table class="cooldowns"><caption>If summoned in round 1</caption>
-    <thead><tr><th>Die</th><th>Cost</th><th>Cooldown</th><th>Ready</th></tr></thead>
-    <tbody>${rows.join("")}</tbody></table>`;
-}
-const rulesText = `<h2>Official rules · 1.1</h2>
-<p>Each side starts with ${defaults.start} fictional gold. Win by leaving your rival unable to afford any available die next round.</p>
-<h3>Special abilities</h3><p>Choose three distinct cards. Each can be used once per match. Clear cooldowns while selecting dice. Once dice are locked, resolve pre-roll cards, then roll and use post-roll cards before payout. Priority alternates, starting with the first seat in odd rounds. Passing ends your actions for that window. You may still react with Nullify, even against another Nullify.</p>
-${Object.values(powers).map(([name,phase,desc])=>`<p><b>${name} · ${phase}</b> ${desc}</p>`).join("")}
-<p>Frozen dice count toward the minimum and maximum. Full paid cost stays in the pot until next round. Critical and Divine refunds on the same die pay once. Critical refunds use the base cost. Double prices do not stack.</p>
-<h3>1 · Summon in secret</h3><p>Pick one to three different dice. Each costs half its sides. Tap again to deselect before confirming. Only the initial summon allows extra gold for bluffing. Your opponent’s payment stays hidden until Raise begins. The dice and their count stay secret until Fight.</p>
-<h3>2 · Raise once</h3><p>Add dice up to three total or pass. Credit is spent first and you pay exactly the remaining cost. No extra gold or bluffing is allowed during Raise. A full hand automatically passes. For example, commit 12 for a D4 and add a D20 for zero. Unused credit stays in the pot.</p>
-<h3>3 · Reveal</h3><p>Maximum rolls refund the die cost from the pot first. Highest sum takes the rest. Ties carry the remainder forward.</p>
-<h3>4 · Dice cooldowns</h3>
-<p>Each summoned die sits out the number of full rounds shown beside ◷. You can use D4, D6 and D8 every round, once each per round.</p>
-${cooldownTable(defaults)}
-<p>For example, summon a D20 in round 1 and it sits out rounds 2, 3 and 4. It returns in round 5.</p>
-<p>Both racks show how many rounds are left. At reveal, the count starts with the next round. Wins, losses, ties and critical refunds all follow the same schedule. Unused dice never start a new cooldown.</p>
-<h3>5 · Elimination</h3>
-<p>After payouts, you lose if you cannot afford any die available next round. Normally 2 gold covers a D4. Under High Stakes it costs 4. A frozen die counts as a free summon. If neither side can play, free D20 rolls decide the game, repeating ties without refunds.</p>
-<h3>6 · Round limit</h3>
-<p>Games last up to ${defaults.roundLimit} rounds by default. If both sides survive the final payout, the player with more gold wins. Gold left in a tied pot counts for neither side. Equal balances trigger free D20 rolls until one player rolls higher, with no refunds. Change the limit in Settings or enter 0 to play until elimination.</p>`;
 function show(page, r = prefs.r) {
   let body = "";
   if (page === "rules") {
     const custom = dice.some((d) => r.delay[d] !== defaults.delay[d] || r.cost[d] !== defaults.cost[d]);
-    body = (custom ? "<h3>Current match · Custom dice</h3>" + cooldownTable(r) : "") + rulesText;
+    body = (custom ? "<h3>Current match · Custom dice</h3>" + cooldownTable(r) : "") + rulebook();
   }
   if (page === "history")
     body =
