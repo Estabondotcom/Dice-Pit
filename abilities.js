@@ -10,6 +10,7 @@ import {
 } from "./engine.js";
 import { choose, observe } from "./ai.js";
 
+export const reinforcementCost = (state) => state.stakes ? 6 : 3;
 export const powers = {
   fortune: [
     "Fortune’s Favor",
@@ -34,12 +35,12 @@ export const powers = {
   reinforce: [
     "Reinforcements",
     "Post-roll",
-    "Add a free D6 to your total, outside the slot limit. No refund or cooldown.",
+    `Pay 3 gold (6 during High Stakes) into the pot to roll a bonus D6 outside the slot limit. No refund or cooldown. Nullify cancels the fee.`,
   ],
   stakes: [
     "High Stakes",
     "Post-roll",
-    "Double paid summoning costs for both sides next round only. Frozen and free dice stay free.",
+    "Double paid summoning costs for both sides next round only. Frozen dice stay free. Reinforcements costs 6 gold.",
   ],
   divine: [
     "Divine Intervention",
@@ -68,7 +69,7 @@ export function targets(s, id) {
   }
   if (phase === "post") {
     const last = r.roundLimit && s.round >= r.roundLimit;
-    if (id === "reinforce") return [null];
+    if (id === "reinforce") return p.gold >= reinforcementCost(s) ? [null] : [];
     if (id === "freeze" && !last)
       return indices(o).filter((j) => j || !o.frozen);
     if (id === "stakes" && !last && !s.nextStakes) return [null];
@@ -254,6 +255,10 @@ function apply(g, action, rng) {
       p.divine = j;
       break;
     case "reinforce":
+      // Honor free casts already awaiting a reaction before the price change.
+      p.reinforcementFee = action.fee ?? 0;
+      p.gold -= p.reinforcementFee;
+      g.pot += p.reinforcementFee;
       p.bonus = p.dice.length;
       p.dice.push(6);
       p.rolls.push(1 + Math.floor(rng() * 6));
@@ -302,6 +307,7 @@ function card(b, i, input, rng) {
         actor: i,
         id,
         target: j,
+        ...(id === "reinforce" ? { fee: reinforcementCost(g) } : {}),
         stage: g.phase,
         saved: b.pending,
       };

@@ -246,6 +246,7 @@ try {
       assert.match(await p.innerText("#arena"), /= 7[\s\S]*= 5/);
       assert.ok(await p.isDisabled("[data-pass]"));
       await tap('[data-spell="reinforce"]');
+      assert.equal(await p.innerText("[data-target]"), "Activate · 3g");
       await tap("[data-target]");
       await p.waitForSelector("#action.guided");
       assert.match(await p.innerText("#arena"), /= 9/);

@@ -1,6 +1,6 @@
-import { tutorial } from "./tutorial.js?v=12";
-import { rulebook } from "./rules.js";
-import {draftHTML,belt,special,windowHTML,cardClick,notes,details,afterRoll,flash,status as cardStatus,closeCard} from "./cards.js?v=11";
+import { tutorial } from "./tutorial.js?v=13";
+import { rulebook } from "./rules.js?v=13";
+import {draftHTML,belt,special,windowHTML,cardClick,notes,details,afterRoll,flash,status as cardStatus,closeCard} from "./cards.js?v=13";
 const picks=new Map();
 function chosen(s){
   if(!picks.has(s.room))picks.set(s.room,[]);
@@ -286,7 +286,7 @@ function replay(s) {
         (
           h,
         ) => `<details><summary>Round ${h.round} · ${h.winner === null ? "Tie" : "Won by " + name(h.winner)}</summary>
- ${h.players.map((p, i) => `${rolledHand(p, name(i))}<p>Initial ${p.initial} · Raise ${p.raise} · Refund ${p.refund}<br>${netBadge(p.net)} · Balance ${p.gold}</p>`).join("")}
+ ${h.players.map((p, i) => `${rolledHand(p, name(i))}<p>Initial ${p.initial} · Raise ${p.raise}${p.reinforcementFee ? " · Reinforcements " + p.reinforcementFee : ""} · Refund ${p.refund}<br>${netBadge(p.net)} · Balance ${p.gold}</p>`).join("")}
  ${playoffs(h, name)}${notes(h.events,s.seat)}<p>Pot ${h.gross} · Awarded ${h.award} · Remaining ${h.carry}</p></details>`,
       )
       .join("") || "<p>No completed rounds yet.</p>")

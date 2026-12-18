@@ -1,4 +1,4 @@
-import { powers, targets } from "./abilities.js";
+import { powers, targets, reinforcementCost } from "./abilities.js?v=13";
 import { die } from "./art.js";
 
 const cube =
@@ -76,9 +76,10 @@ export function belt(s, other = false) {
       .map((id) => {
         const spent = s.spent[i].includes(id);
         const ready = !other && targets(s, id).length;
+        const short = !other && id === "reinforce" && s.phase === "post" && s.self.gold < reinforcementCost(s);
         return card(
           id,
-          `data-spell="${id}" data-side="${i}" data-state="${spent ? "Spent" : ready ? "Ready" : "Held"}"`,
+          `data-spell="${id}" data-side="${i}" data-state="${spent ? "Spent" : short ? `Need ${reinforcementCost(s)}g` : ready ? "Ready" : "Held"}"`,
           true,
         );
       })
@@ -213,7 +214,7 @@ export function cardClick(event, s, chosen, send) {
           const p = id === "freeze" ? s.other : s.self;
           const text =
             j === null
-              ? "Activate"
+              ? (id === "reinforce" ? `Activate · ${reinforcementCost(s)}g` : "Activate")
               : id === "resurrection"
                 ? "Restore D" + j
                 : "D" +

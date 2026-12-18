@@ -203,7 +203,7 @@ export function settle(g, rng = Math.random) {
   }
   for (const p of players) {
     p.net =
-      (p === players[winner] ? award : 0) + p.refund - p.initial - p.raise;
+      (p === players[winner] ? award : 0) + p.refund - p.initial - p.raise - (p.reinforcementFee ?? 0);
     for (const d of dice)
       p.cd[d] =
         p.keep?.die === d

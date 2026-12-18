@@ -1,4 +1,4 @@
-import { draft, move } from "./abilities.js";
+import { draft, move } from "./abilities.js?v=13";
 import { defaults } from "./config.js";
 
 export function tutorial(invited = false) {
@@ -92,7 +92,7 @@ function instruction({ phase, round }, chosen, selected, pay) {
       ],
       [
         '[data-pick="reinforce"]',
-        "Pick Reinforcements. It adds a free D6 after you see the rolls.",
+        "Pick Reinforcements. Pay 3 gold to add a D6 after you see the rolls.",
       ],
       [
         '[data-pick="resurrection"]',
@@ -170,7 +170,7 @@ function instruction({ phase, round }, chosen, selected, pay) {
   return action(
     [
       "You won 9 to 6 without cards. After your payments and refund, you gained 4 gold. Start round two.",
-      "The free D6 rolled 4. That turned 5–7 into a 9–7 win. Start the final round.",
+      "The bonus D6 rolled 4. That turned 5–7 into a 9–7 win. Start the final round.",
       "Fortune’s Favor kept 17 instead of 4. You won 19–10 instead of losing 6–10. Training complete! Ranked games last up to 50 rounds.",
     ][round - 1],
   );
@@ -215,7 +215,7 @@ export function coach() {
       popup.querySelector("p").textContent =
         g.phase === "pre"
           ? "Choose D20 to roll it twice."
-          : "Activate to roll your free D6.";
+          : "Pay 3 gold into the pot to roll a bonus D6.";
       return;
     }
     const result = ["result", "over"].includes(g.phase);

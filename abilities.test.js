@@ -112,7 +112,7 @@ test("freeze reserves payment and delays a critical and divine refund, then star
   assert.equal(b.g.players[1].cd[20], 3);
   assert.equal(b.g.players[1].dice.length, 0);
 });
-test("reinforcement is free outside slots and never refunds or starts cooldown", () => {
+test("reinforcement costs 3 outside slots and never refunds or starts cooldown", () => {
   const b = start(post, post, {
     ...defaults,
     delay: { ...defaults.delay, 6: 2 },
@@ -120,10 +120,13 @@ test("reinforcement is free outside slots and never refunds or starts cooldown",
   hands(b, [4, 8, 10], [4]);
   use(b, 0, "reinforce", null, () => 0.99);
   assert.equal(b.g.players[0].total, 9);
+  assert.equal(b.g.players[0].gold, 36);
+  assert.equal(b.g.pot, 16);
   pass(b, 1);
   pass(b, 0);
   assert.equal(b.result.players[0].refund, 0);
   assert.equal(b.result.players[0].cd[6], 0);
+  assert.equal(b.result.players[0].net, 2);
   assert.deepEqual(b.result.players[0].dice, [4, 8, 10, 6]);
 });
 test("high stakes doubles one round and divine returns the doubled cost", () => {
@@ -225,7 +228,7 @@ test("frozen D20 stays fixed through sabotage, refunds once and does not cost ex
   assert.equal(b.result.players[1].cd[20], 3);
   assert.equal(b.g.pot, 0);
 });
-test("a full refund cannot duplicate a critical and a free D6 has no refund", () => {
+test("a full refund cannot duplicate a critical and a bonus D6 has no refund", () => {
   const b = start(post, post);
   hands(b, [20], [4], () => 0.99);
   use(b, 0, "reinforce", null, () => 0.99);
@@ -368,4 +371,57 @@ test("guided practice wins cleanly, then reverses two losing hands", () => {
   assert.equal(g.phase, "over");
   assert.equal(practiceBoard().board.g.phase, "draft");
   assert.equal(defaults.roundLimit, 50);
+});
+
+test("Reinforcements requires three remaining gold even with unused credit", () => {
+  const b = start(post, post);
+  send(b, 0, { add: [4], pay: 48 });
+  send(b, 1, { add: [4], pay: 2 });
+  for (const i of [0, 1]) send(b, i, { add: [], pay: 0 });
+  assert.deepEqual(targets(view(b.g, 0), "reinforce"), []);
+  assert.throws(() => use(b, 0, "reinforce"));
+  assert.deepEqual(b.g.spent[0], []);
+});
+
+test("Reinforcements can spend the last 3g and a loss includes the fee", () => {
+  const b = start(post, post, { ...defaults, start: 5 });
+  hands(b, [4], [8], sequence(0, 0.8));
+  use(b, 0, "reinforce");
+  assert.equal(b.g.players[0].gold, 0);
+  pass(b, 1);
+  pass(b, 0);
+  assert.equal(b.result.players[0].net, -5);
+  assert.equal(b.result.players[1].net, 5);
+});
+
+test("Nullify cancels the Reinforcements fee before payment", () => {
+  const b = start(post, ["nullify", "freeze", "divine"]);
+  hands(b);
+  const pot = b.g.pot;
+  use(b, 0, "reinforce");
+  assert.equal(b.g.pot, pot);
+  use(b, 1, "nullify");
+  assert.equal(b.g.pot, pot);
+  assert.equal(b.g.players[0].gold, 40);
+});
+
+test("High Stakes doubles Reinforcements to 6g and checks affordability", () => {
+  const b = start(["stakes", "divine", "reinforce"], post);
+  hands(b, [4], [4]);
+  use(b, 0, "stakes");
+  pass(b, 1);
+  pass(b, 0);
+  hands(b, [4], [6]);
+  assert.equal(b.g.r.cost[6], 6);
+  const snapshot = view(b.g, 0);
+  snapshot.self.gold = 5;
+  assert.deepEqual(targets(snapshot, "reinforce"), []);
+  snapshot.self.gold = 6;
+  assert.deepEqual(targets(snapshot, "reinforce"), [null]);
+  pass(b, 1);
+  const pot = b.g.pot;
+  use(b, 0, "reinforce");
+  assert.equal(b.g.pot, pot + 6);
+  pass(b, 0);
+  assert.equal(b.result.players[0].reinforcementFee, 6);
 });

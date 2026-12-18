@@ -1,5 +1,5 @@
 import { defaults, dice } from "./config.js";
-import { powers } from "./abilities.js";
+import { powers } from "./abilities.js?v=13";
 
 export function cooldownTable(rules) {
   const rows = dice.map((d) => {
@@ -52,7 +52,7 @@ export function rulebook({ ranked = false } = {}) {
     <details><summary>Refunds, ties and net gold</summary>
       <p>Each maximum roll refunds that die’s base cost from the pot before payout, even on a loss or tie. The roll still counts in full. Bluffing and High Stakes do not increase critical refunds. A die with Divine Intervention gets one full paid refund instead.</p>
       <p>Freeze reserves the full paid cost in the pot and delays any refund and cooldown until the following round ends. The winner takes only the unreserved gold. On a tie, the pot carries over after refunds. New summons still cost gold.</p>
-      <p>Net gold is your payout plus refunds minus both payments. Win a 20g pot after paying 8g with no refunds and your net gain is 12g.</p>
+      <p>Net gold is your payout plus refunds minus your initial bet, raise and any Reinforcements fee. Win a 20g pot after paying 8g with no refunds and your net gain is 12g.</p>
     </details>
     <details><summary>Winning the match</summary>
       <p>After payout, you lose if you cannot afford an available die next round. A D4 normally costs 2g, or 4g under High Stakes. A frozen die lets you play for free.</p>

@@ -1,5 +1,5 @@
 import { game, commit, next, view } from "./engine.js";
-import { draft, loadout, move, strategy } from "./abilities.js";
+import { draft, loadout, move, strategy } from "./abilities.js?v=13";
 import { dice } from "./config.js";
 import { choose, observe } from "./ai.js";
 export function simulate(
@@ -64,7 +64,7 @@ export function simulate(
       sudden += Number(h.sudden.length > 0);
       h.players.forEach((p, i) => {
         observe(models[1 - i], p, r);
-        paid += p.initial + p.raise;
+        paid += p.initial + p.raise + (p.reinforcementFee ?? 0);
         extra += p.credit;
         refund += p.refund;
         blocked += Number(p.blocked);

@@ -1,6 +1,6 @@
-import { practiceBoard, coach } from "./tutorial.js?v=12";
+import { practiceBoard, coach } from "./tutorial.js?v=13";
 const training = new URLSearchParams(location.search).has("tutorial");
-import { cooldownTable, rulebook } from "./rules.js";
+import { cooldownTable, rulebook } from "./rules.js?v=13";
 import { matchup, phaseBanner } from "./phase.js";
 import { sound, setSound, roundSounds } from "./sound.js";
 import { dieStatus, refreshRack } from "./rack.js";
@@ -13,8 +13,8 @@ import {
   strategies,
 } from "./config.js";
 import { view, minimum } from "./engine.js";
-import { companion, move } from "./abilities.js";
-import { draftHTML, belt, special, windowHTML, cardClick, notes, details, afterRoll, flash, status as cardStatus } from "./cards.js";
+import { companion, move } from "./abilities.js?v=13";
+import { draftHTML, belt, special, windowHTML, cardClick, notes, details, afterRoll, flash, status as cardStatus } from "./cards.js?v=13";
 import { die, coin, portrait, pile, netBadge } from "./art.js";
 const $ = (id) => document.getElementById(id);
 const html = (id, s) => ($(id).innerHTML = s);
@@ -242,7 +242,7 @@ function side(p, i) {
     coin +
     p.gold +
     "<small>" +
-    (i && g.phase === "summon" ? "Bet hidden" : "In pot · " + (p.initial + p.raise)) +
+    (i && g.phase === "summon" ? "Bet hidden" : "In pot · " + (p.initial + p.raise + (p.reinforcementFee ?? 0))) +
     "</small></div>" +
     '<div class="rack">' +
     dice
@@ -512,6 +512,7 @@ function record(h) {
           p.initial +
           " · Raise " +
           p.raise +
+          (p.reinforcementFee ? " · Reinforcements " + p.reinforcementFee : "") +
           " · Unused " +
           p.credit +
           "<br>Refund " +
@@ -673,7 +674,7 @@ function simulationForm(r) {
 dialog.onclose = () => worker?.terminate();
 function runSim(f, r) {
   worker?.terminate();
-  worker = new Worker(new URL("./worker.js", import.meta.url), {
+  worker = new Worker(new URL("./worker.js?v=13", import.meta.url), {
     type: "module",
   });
   const count = +f.count.value;

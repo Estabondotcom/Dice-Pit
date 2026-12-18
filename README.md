@@ -20,7 +20,7 @@ Every new match starts with a private choice of three distinct cards. Both sets 
 - **Resurrection** clears a cooldown before confirming a summon or raise. The die still costs gold.
 - **Fortune’s Favor** keeps the better of two rolls on a locked die. **Sabotage** then rerolls the highest eligible opposing roll, taking the first in hand order on ties. The new roll stands.
 - **Freeze** keeps a rival die in a normal slot next round at the same value, immune to rerolls. Its full paid cost stays in the pot and its refund waits until the next payout. That die can satisfy the initial summon by itself. Its cooldown starts after its second round.
-- **Reinforcements** adds a free bonus D6 outside the slot limit. It can coexist with a normal D6 and has no separate cooldown or critical payment.
+- **Reinforcements** costs 3 gold from your balance, paid into the pot only when the ability resolves. High Stakes doubles the fee to 6 gold. It adds a bonus D6 outside the slot limit. It can coexist with a normal D6 and has no separate cooldown or critical payment.
 - **High Stakes** doubles paid summons next round only. It cannot stack. Freeze and High Stakes require another scheduled round.
 - **Divine Intervention** refunds the targeted die’s full price, including any doubling. Critical refunds use the normal base cost. A die receives at most one refund. Guaranteed refunds and frozen reserves take priority over experimental critical multipliers.
 - **Nullify** pauses an opposing activation. Cancel the card or let it resolve. A second Nullify can counter the first, restoring the original effect. All played cards are spent.
