@@ -14,8 +14,8 @@ import {
 } from "./config.js";
 import { view, minimum, held, canAdd, removed } from "./engine.js";
 import { companion, move } from "./abilities.js?v=17";
-import { draftHTML, belt, special, windowHTML, cardClick, notes, details, afterRoll, flash, status as cardStatus } from "./cards.js?v=19";
-import { die, coin, portrait, pile, netBadge } from "./art.js";
+import { draftHTML, belt, special, windowHTML, cardClick, notes, details, afterRoll, flash, status as cardStatus } from "./cards.js?v=20";
+import { die, rackDie, isFrozen, coin, portrait, pile, netBadge } from "./art.js?v=20";
 const $ = (id) => document.getElementById(id);
 const html = (id, s) => ($(id).innerHTML = s);
 function read(key, fallback) {
@@ -270,7 +270,7 @@ function side(p, i) {
           ", " +
           status +
           '">' +
-          die(d) +
+          rackDie(p, d) +
           "<span>" +
           coin +
           g.r.cost[d] +
@@ -353,7 +353,7 @@ function render() {
                       '<div class="roll ' +
                       (removed(p,j) ? "removed" : p.rolls[j] === d ? "crit" : "") +
                       '">' +
-                      die(d, p.rolls[j]) +
+                      die(d, p.rolls[j], isFrozen(p, j)) +
                       "D" +
                       d +
                       (p.refunds[j] ? " +" + p.refunds[j] : "") +

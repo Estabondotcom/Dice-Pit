@@ -1,6 +1,6 @@
 import { tutorial } from "./tutorial.js?v=17";
-import { rulebook } from "./rules.js?v=18";
-import {draftHTML,belt,special,windowHTML,cardClick,notes,details,afterRoll,flash,status as cardStatus,closeCard} from "./cards.js?v=19";
+import { rulebook } from "./rules.js?v=20";
+import {draftHTML,belt,special,windowHTML,cardClick,notes,details,afterRoll,flash,status as cardStatus,closeCard} from "./cards.js?v=20";
 const picks=new Map();
 function chosen(s){
   if(!picks.has(s.room))picks.set(s.room,[]);
@@ -10,7 +10,7 @@ import { matchup, phaseBanner } from "./phase.js?v=2";
 import { sound, setSound, unlockAudio, matchSounds } from "./sound.js";
 import { dieStatus, refreshRack } from "./rack.js";
 import { AuthClient } from "./vendor/auth.js";
-import { die, coin, cloaks, portrait, netBadge } from "./art.js?v=2";
+import { die, rackDie, isFrozen, coin, cloaks, portrait, netBadge } from "./art.js?v=20";
 import { dice, price, defaults } from "./config.js";
 import { minimum, held, canAdd, removed } from "./engine.js";
 
@@ -154,7 +154,7 @@ const recordLine = (r) =>
   `<div class="record">${r.place ? "#" + r.place : "Unranked"} · ${r.elo} Elo · ${r.wins} W / ${r.losses} L</div>`;
 function leaderboard(s) {
   return `<details id="leaders"><summary>Leaderboard</summary>
- <p>All Tavern matches count. Start at 1,000 Elo. Beating a stronger rival earns more points. Computer ratings stay fixed for each opponent. Surrender and forfeits count as losses. Solo practice stays unranked.</p>
+ <p>Human and Play Computer matches count. Campaign is unranked. Start at 1,000 Elo. Beating a stronger rival earns more points. Computer ratings stay fixed for each opponent. Surrender and forfeits count as losses. Solo practice stays unranked.</p>
  ${s.leaders.length ? "<table><thead><tr><th>Rank</th><th>Player</th><th>W/L</th><th>Elo</th></tr></thead><tbody>" + s.leaders.map((r) => `<tr class="${r.handle === s.me ? "turn" : ""}"><td>${r.place}</td><td>${r.handle}</td><td>${r.wins}/${r.losses}</td><td>${r.elo}</td></tr>`).join("") + "</tbody></table>" : "<p>Finish a match to claim the first spot.</p>"}</details>`;
 }
 function row(s) {
@@ -237,7 +237,7 @@ function campaign(s, active) {
     <progress max="${rivals.length}" value="${wins}" aria-label="Opponents defeated"></progress>
     ${next ? `<h3>${active ? "Resume" : "Next"} · ${next.name} · ${next.rating} Elo</h3>
       ${button("campaign", wins || losses || active ? "Return to campaign" : "Start campaign", true)}
-      <p>Ranked duels · Progress saves automatically. Lose and retry the same rival.</p>`
+      <p>Unranked · Progress saves automatically. Lose and retry the same rival.</p>`
       : `<p>You earned the Golden robe${losses ? "" : " and the Celestial robe"}. Equip your reward in Summoner.</p>${button("summoner","Choose robe",true)}`}
     <div class="robes">${reward("Golden",golden,"Beat all 12")}${reward("Celestial",celestial,"Beat all 12 undefeated")}</div>
     <ol>${rivals.map(({name,rating}, i) =>
@@ -279,13 +279,13 @@ function lobby(s) {
 `
   );
 }
-function rolledDie(d, value, refund = 0, critical = value === d, gone=false) {
+function rolledDie(d, value, refund = 0, critical = value === d, gone=false, frozen=false) {
   const extra = refund ? " +" + refund : "";
-  return `<div class="roll${gone ? " removed" : critical ? " crit" : ""}" role="img" aria-label="D${d} rolled ${value}${refund ? ", refund " + refund : ""}">${die(d, value)}D${d}${extra}</div>`;
+  return `<div class="roll${gone ? " removed" : critical ? " crit" : ""}" role="img" aria-label="D${d} rolled ${value}${frozen ? ", frozen" : ""}${refund ? ", refund " + refund : ""}">${die(d, value, frozen)}D${d}${extra}</div>`;
 }
 function rolledHand(p, name) {
   const hand = p.dice
-    .map((d, j) => rolledDie(d, p.rolls[j], p.refunds[j],undefined,removed(p,j)))
+    .map((d, j) => rolledDie(d, p.rolls[j], p.refunds[j],undefined,removed(p,j),isFrozen(p,j)))
     .join("");
   return `<div class="rolls"><div><span>${name}</span>${hand}<strong>= ${p.total}</strong></div></div>${details(p)}`;
 }
@@ -325,7 +325,7 @@ function rack(p, other, state) {
         const { css, status, disabled } = dieStatus(
           state.r, p, d, selected, locked, !other && !state.waiting,
         );
-        return `<button data-d="${d}" class="${css}" ${disabled ? "disabled" : ""} aria-label="D${d} ${state.r.cost[d]} gold, ${status}">${die(d)}<span>${coin}${state.r.cost[d]}${state.r.delay[d] ? " ◷" + state.r.delay[d] : ""}<small>${status}</small></span></button>`;
+        return `<button data-d="${d}" class="${css}" ${disabled ? "disabled" : ""} aria-label="D${d} ${state.r.cost[d]} gold, ${status}">${rackDie(p, d)}<span>${coin}${state.r.cost[d]}${state.r.delay[d] ? " ◷" + state.r.delay[d] : ""}<small>${status}</small></span></button>`;
       })
       .join("") +
     "</div>"
@@ -451,7 +451,7 @@ function renderMatch(s) {
     player(self, s.me, 0) +
     belt(cardView) + (playing ? rack(self, false, s) : "") +
     controls +
-    (ended ? deltaLabel(s.delta) + recordLine(s.record) + (s.stage ? button("journey", "Return to campaign", true) : "") + button("lobby", "Return to lobby", !s.stage) : "") +
+    (ended ? (s.stage ? `<p>Campaign · ${s.campaign.wins}/12 defeated · Unranked</p>` + button("journey", "Return to campaign", true) : deltaLabel(s.delta) + recordLine(s.record)) + button("lobby", "Return to lobby", !s.stage) : "") +
     (!ended
       ? "<p>" +
         (reviewing
@@ -643,7 +643,7 @@ page.onclick = (e) => {
     if (op === "campaign") return sync(op);
     if (op === "resetCampaign") {
       const open = state.games.some(g => g.stage && g.phase !== "over");
-      const warning = open ? "This surrenders your current campaign duel as a ranked loss. " : "";
+      const warning = open ? "This surrenders your current campaign duel as a campaign loss. " : "";
       if (confirm(warning + "Reset to the first rival? You keep earned robes and ranked results."))
         return sync(op);
       return;

@@ -1,7 +1,7 @@
 import { held, freezes, removed, canAdd } from "./engine.js";
 import { dice } from "./config.js";
 import { powers, targets, reinforcementCost } from "./abilities.js?v=17";
-import { die } from "./art.js";
+import { die, rackDie, isFrozen } from "./art.js?v=20";
 
 const cube =
   '<path d="M32 7 53 18V43L32 56 11 43V18ZM11 18 32 30 53 18M32 30V56"/><circle cx="32" cy="18" r="2"/><circle cx="21" cy="34" r="2"/><circle cx="42" cy="35" r="2"/>';
@@ -197,7 +197,7 @@ function targetLabel(s, id, j, reacting = false) {
   const label = (mine) => (mine !== reacting ? "You" : "Rival");
   const icon = (d, value) => reacting ? "" : die(d, value);
   const roll = (hand, k) =>
-    icon(hand.dice[k], hand.rolls?.[k] ?? hand.dice[k]) +
+    (reacting ? "" : die(hand.dice[k], hand.rolls?.[k] ?? held(hand)[k]?.value ?? hand.dice[k], isFrozen(hand, k))) +
     "D" +
     hand.dice[k] +
     (hand.rolls ? " · " + hand.rolls[k] : "") +
@@ -231,7 +231,7 @@ function roster(p, r, label) {
       .map((d) => {
         const remaining = p.cd[d];
         const info = remaining ? "◷ " + remaining : r.cost[d] + "g";
-        return `<span class="${remaining ? "resting" : ""}" role="img" aria-label="D${d}, ${remaining ? remaining + " rounds left" : r.cost[d] + " gold"}">${die(d)}${info}</span>`;
+        return `<span class="${remaining ? "resting" : ""}" role="img" aria-label="D${d}, ${remaining ? remaining + " rounds left" : r.cost[d] + " gold"}">${rackDie(p, d)}${info}</span>`;
       })
       .join("") +
     "</div>"
@@ -249,7 +249,7 @@ export function windowHTML(s, label) {
         ? "Before summoning"
         : "Before the roll";
   const hand = (p, name) =>
-    `<div class="rolls"><div>${name}${p.dice.map((d, j) => `<div class="${post ? "roll" : "unrolled"}${removed(p, j) ? " removed" : ""}">${die(d, p.rolls?.[j] ?? d)}D${d}</div>`).join("")}${post ? " = " + p.total : ""}</div></div>${details(p)}`;
+    `<div class="rolls"><div>${name}${p.dice.map((d, j) => `<div class="${post ? "roll" : "unrolled"}${removed(p, j) ? " removed" : ""}">${die(d, p.rolls?.[j] ?? held(p)[j]?.value ?? d, isFrozen(p, j))}D${d}</div>`).join("")}${post ? " = " + p.total : ""}</div></div>${details(p)}`;
   const target = s.reaction;
   const dieTarget =
     target && !target.counter && target.target != null && !s.waiting

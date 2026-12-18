@@ -230,7 +230,14 @@ async function finishStage(stage, winner) {
 await assert.rejects(startStage(2),/Retry/);
 await assert.rejects(rpc(a,"avatar","Golden"),/members_avatar_check/);
 const randomRoom = (await startBot()).room;
+const rankedBefore = await stats(a);
 await finishStage(1,0);
+assert.equal((await stats(a)).wins,rankedBefore.wins+1);
+await db.exec("reset role");
+await db.exec(fs.readFileSync("supabase/migrations/202612160009_unranked_campaign.sql", "utf8"));
+await db.exec("set role service_role");
+assert.deepEqual(await stats(a),rankedBefore);
+assert.equal((await rpc(a,"poll")).games.find(g=>g.stage).delta,null);
 assert.equal((await finishStage(2,1)).losses,1);
 for(let stage=2;stage<=12;stage++) {
   const run=await finishStage(stage,0);
@@ -247,7 +254,8 @@ await rpc(a,"resetCampaign");
 await startStage(1);
 const beforeReset=await stats(a);
 const reset=await rpc(a,"resetCampaign");
-assert.equal(reset.record.losses,beforeReset.losses+1);
+assert.deepEqual(reset.record,beforeReset);
+assert.deepEqual(reset.record,rankedBefore);
 assert.equal(reset.avatar,"Celestial");
 assert.deepEqual(reset.campaign,{wins:0,losses:0,golden:true,celestial:true});
 assert.equal((await startBot()).room,randomRoom);

@@ -1,3 +1,4 @@
+import { isFrozen, rackDie } from "./art.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -97,9 +98,14 @@ test("freeze reserves payment and delays a critical and divine refund, then star
   assert.equal(b.g.phase, "post");
   assert.equal(b.result, null);
   use(b, 0, "freeze", 0);
+  assert.ok(isFrozen(b.g.players[1], 0));
+  assert.ok(!isFrozen(b.g.players[0], 0));
   use(b, 1, "divine", 0);
   pass(b, 0);
   pass(b, 1);
+  assert.ok(isFrozen(b.result.players[1], 0));
+  assert.match(rackDie(b.g.players[1], 20), /class="die frozen"/);
+  assert.match(rackDie({held:[{die:20,value:13}]}, 20), />13<\/text>/);
   assert.equal(b.result.reserve, 10);
   assert.equal(b.result.players[1].refund, 0);
   assert.equal(b.g.players[1].cd[20], 0);
@@ -111,6 +117,7 @@ test("freeze reserves payment and delays a critical and divine refund, then star
   pass(b, 1);
   pass(b, 0);
   assert.equal(b.result.players[1].refund, 10);
+  assert.doesNotMatch(rackDie(b.g.players[1], 20), /frozen/);
   assert.equal(b.g.players[1].cd[20], 3);
   assert.equal(b.g.players[1].dice.length, 0);
 });

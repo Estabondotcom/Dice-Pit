@@ -1,3 +1,4 @@
+import { held, freezes, removed } from "./engine.js";
 export const coin = '<i class="coin"></i>';
 export const pile =
   '<div class="pile">' +
@@ -98,7 +99,31 @@ const shapes = {
     ],
   },
 };
-export function die(d, value = d) {
+// A translucent faceted shell leaves the numbered face unobstructed.
+function iceBlock(face) {
+  return `<svg class="die frozen" viewBox="0 0 100 100" aria-hidden="true">
+    <path fill="#135395" stroke="#91edff" stroke-width="2" d="M4 18 20 3 84 6 97 18 95 83 80 97 15 94 3 81Z"/>
+    <path fill="#65ccff" d="M4 18 20 3 84 6 97 18 84 23 16 21Z"/>
+    <path fill="#b7f6ff" opacity=".55" d="M4 18 16 21 15 83 3 81ZM15 83 84 84 95 83 80 97 15 94Z"/>
+    <path fill="#48aaff" d="M84 23 97 18 95 83 84 84Z"/>
+    <g transform="translate(12 12) scale(.76)">${face}</g>
+    <path fill="#a2f5ff" fill-opacity=".13" stroke="#a5efff" d="M11 22 18 15 83 16 90 22 88 83 81 89 16 87 10 80Z"/>
+    <path fill="#ebffff" opacity=".5" d="M12 22 19 16 44 16 11 49ZM50 16H59L11 64V56ZM88 55 59 88 76 88 88 74Z"/>
+    <path fill="none" stroke="white" stroke-linecap="round" stroke-width="2" d="M5 38 6 18 20 5 60 6M13 27V22L19 17 36 17M94 65 93 82 80 95 53 93M73 88H81L87 82"/>
+    <path fill="#fff" d="M82 1 85 12 96 15 85 18 82 29 79 18 68 15 79 12ZM14 66 17 76 26 79 17 81 14 91 12 81 2 79 12 76Z"/>
+  </svg>`;
+}
+
+export function rackDie(player, d) {
+  const frozen = held(player).find(item => item.die === d);
+  return frozen ? die(d, frozen.value, true) : die(d);
+}
+
+export function isFrozen(player, slot) {
+  return !removed(player, slot) && (!!held(player)[slot] || freezes(player).includes(slot));
+}
+
+export function die(d, value = d, frozen = false) {
   const {
     edge,
     label: [x, y, size],
@@ -107,10 +132,9 @@ export function die(d, value = d) {
   const facets = faces
     .map(([fill, path]) => `<path fill="${fill}" d="${path}"/>`)
     .join("");
-  return `<svg class="die" viewBox="0 0 100 100" aria-hidden="true">
-    <g stroke="${edge}" stroke-width="1.25" stroke-linejoin="round">${facets}</g>
-    <text x="${x}" y="${y}" text-anchor="middle" font-size="${size}" font-weight="bold" fill="white">${value}</text>
-  </svg>`;
+  const face = `<g stroke="${edge}" stroke-width="1.25" stroke-linejoin="round">${facets}</g>
+    <text x="${x}" y="${y}" text-anchor="middle" font-size="${size}" font-weight="bold" fill="white">${value}</text>`;
+  return frozen ? iceBlock(face) : `<svg class="die" viewBox="0 0 100 100" aria-hidden="true">${face}</svg>`;
 }
 
 export function netBadge(net) {

@@ -32,6 +32,7 @@ await db.exec(
 await db.exec(fs.readFileSync("supabase/migrations/202612160006_decisive_timeouts.sql", "utf8"));
 await db.exec(fs.readFileSync("supabase/migrations/202612160007_summoner_avatars.sql", "utf8"));
 await db.exec(fs.readFileSync("supabase/migrations/202612160008_campaign.sql", "utf8"));
+await db.exec(fs.readFileSync("supabase/migrations/202612160009_unranked_campaign.sql", "utf8"));
 const [a, b] = [crypto.randomUUID(), crypto.randomUUID()];
 await db.exec("set role authenticated");
 await assert.rejects(
@@ -507,6 +508,9 @@ try {
   await bob.waitForSelector("text=0 / 12 defeated · 1 loss");
   await bob.tap("[data-op=resetCampaign]");
   await bob.waitForSelector("text=0 / 12 defeated · 0 losses");
+  await bob.tap("[data-op=summoner]");
+  await bob.waitForSelector(".profile");
+  assert.equal(await bob.locator(".stats dd").nth(1).textContent(), "2");
   console.log("campaign touchscreen tests passed");
 } finally {
   await browser.close();
