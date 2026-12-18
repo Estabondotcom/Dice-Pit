@@ -38,7 +38,7 @@ export function validate(r) {
     integer(r.start, 1, 1000000) &&
       integer(r.roundLimit, 0, 10000) &&
       integer(r.max, 1, 6) &&
-      dice.every((d) => integer(r.delay?.[d], 0, 100)) &&
+      dice.every((d) => integer(r.delay?.[d], 0, 3)) &&
       Number.isFinite(r.mult) &&
       r.mult >= 0 &&
       r.mult <= 100 &&

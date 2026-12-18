@@ -1,6 +1,6 @@
-import { tutorial } from "./tutorial.js?v=14";
-import { rulebook } from "./rules.js?v=13";
-import {draftHTML,belt,special,windowHTML,cardClick,notes,details,afterRoll,flash,status as cardStatus,closeCard} from "./cards.js?v=13";
+import { tutorial } from "./tutorial.js?v=15";
+import { rulebook } from "./rules.js?v=15";
+import {draftHTML,belt,special,windowHTML,cardClick,notes,details,afterRoll,flash,status as cardStatus,closeCard} from "./cards.js?v=15";
 const picks=new Map();
 function chosen(s){
   if(!picks.has(s.room))picks.set(s.room,[]);
@@ -12,7 +12,7 @@ import { dieStatus, refreshRack } from "./rack.js";
 import { AuthClient } from "./vendor/auth.js";
 import { die, coin, cloaks, portrait, netBadge } from "./art.js";
 import { dice, price, defaults } from "./config.js";
-import { minimum } from "./engine.js";
+import { minimum, held, canAdd, removed } from "./engine.js";
 
 const url = "https://rsbevtsqvvyukcbkhejz.supabase.co";
 const key = "sb_publishable_Ztf9duzvCdEkT9Jpx9qoHw_QMD034cE";
@@ -180,7 +180,7 @@ function row(s) {
     : roomButton(s, "open", done ? "Review" : turn ? "Play" : "Open", turn);
   return `<div class="member"><div><strong>${s.opponent}</strong>${botLabel(s.bot)}
  <div class="${turn ? "turn" : ""}">${status}${deltaLabel(s.delta)}</div>
- <small>${invite ? "" : "Round " + s.round + " · " + (done ? "" : s.phase + " · ")}${done ? dateLabel(s.changed) : "Until " + dateLabel(s.deadline)}</small></div><div>${action}</div></div>`;
+ <small>${invite ? "" : "Round " + s.round + " · " + (done ? "" : (s.phase==="setup"?"pre-summon":s.phase) + " · ")}${done ? dateLabel(s.changed) : "Until " + dateLabel(s.deadline)}</small></div><div>${action}</div></div>`;
 }
 let tab = "lobby";
 function summoner(s, completed) {
@@ -256,13 +256,13 @@ function lobby(s) {
 `
   );
 }
-function rolledDie(d, value, refund = 0, critical = value === d) {
+function rolledDie(d, value, refund = 0, critical = value === d, gone=false) {
   const extra = refund ? " +" + refund : "";
-  return `<div class="roll${critical ? " crit" : ""}" role="img" aria-label="D${d} rolled ${value}${refund ? ", refund " + refund : ""}">${die(d, value)}D${d}${extra}</div>`;
+  return `<div class="roll${gone ? " removed" : critical ? " crit" : ""}" role="img" aria-label="D${d} rolled ${value}${refund ? ", refund " + refund : ""}">${die(d, value)}D${d}${extra}</div>`;
 }
 function rolledHand(p, name) {
   const hand = p.dice
-    .map((d, j) => rolledDie(d, p.rolls[j], p.refunds[j]))
+    .map((d, j) => rolledDie(d, p.rolls[j], p.refunds[j],undefined,removed(p,j)))
     .join("");
   return `<div class="rolls"><div><span>${name}</span>${hand}<strong>= ${p.total}</strong></div></div>${details(p)}`;
 }
@@ -285,7 +285,7 @@ function replay(s) {
       .map(
         (
           h,
-        ) => `<details><summary>Round ${h.round} · ${h.winner === null ? "Tie" : "Won by " + name(h.winner)}</summary>
+        ) => `<details><summary>Round ${h.round} · ${h.beforeSummon?"Banish · ":""}${h.winner === null ? "Tie" : "Won by " + name(h.winner)}</summary>
  ${h.players.map((p, i) => `${rolledHand(p, name(i))}<p>Initial ${p.initial} · Raise ${p.raise}${p.reinforcementFee ? " · Reinforcements " + p.reinforcementFee : ""} · Refund ${p.refund}<br>${netBadge(p.net)} · Balance ${p.gold}</p>`).join("")}
  ${playoffs(h, name)}${notes(h.events,s.seat)}<p>Pot ${h.gross} · Awarded ${h.award} · Remaining ${h.carry}</p></details>`,
       )
@@ -313,7 +313,7 @@ function rack(p, other, state) {
 const reviewed = new Map();
 const reviewKey = s => s.room + "/" + s.seat;
 function screen(s) {
-  const review = (s.phase === "summon" || s.reaction?.stage === "summon") && !s.waiting && s.result &&
+  const review = (["setup","summon"].includes(s.reaction?.stage ?? s.phase)) && (!s.waiting || s.phase==="setup" || s.reaction?.stage==="setup") && s.result &&
     reviewed.get(reviewKey(s)) !== s.result.round;
   return {
     phase: review || s.phase === "over" ? "result" : s.phase,
@@ -322,7 +322,7 @@ function screen(s) {
 }
 const introductions = new Set();
 async function introduce(s) {
-  if (s.round !== 1 || s.phase !== "summon" || s.waiting || document.hidden) return;
+  if (s.round !== 1 || !["setup","summon"].includes(s.phase) || (s.waiting && s.phase!=="setup") || document.hidden) return;
   const key = reviewKey(s);
   if (introductions.has(key)) return;
   introductions.add(key);
@@ -342,10 +342,10 @@ function renderMatch(s) {
   const { seat, self, other, opponent, phase, result, waiting } = s;
   const ended = phase === "over",
     current = screen(s),
-    reviewing = (phase === "summon" || phase === "react") && current.phase === "result",
+    reviewing = (["setup","summon","react"].includes(phase)) && current.phase === "result",
     playing = current.phase !== "result";
   if(special(phase) && !reviewing){
-    $("phase").textContent=phase==="draft"?"Prepare for battle":"Round "+s.round+" · "+({pre:"Pre-roll",post:"Post-roll",react:"Reaction"})[phase];
+    $("phase").textContent=phase==="draft"?"Prepare for battle":"Round "+s.round+" · "+({setup:"Pre-summon",pre:"Pre-roll",post:"Post-roll",react:"Reaction"})[phase];
     page.innerHTML='<div class="match-nav">'+button("leave","My games")+button("lobby","Lobby")+button("history","Round history")+'</div>'+
       (phase==="draft"?draftHTML(chosen(s),waiting):windowHTML(s,opponent))+
       '<p>Deadline · '+dateLabel(s.deadline)+'</p>'+button("resign","Surrender");
@@ -359,7 +359,8 @@ function renderMatch(s) {
   const label = (i) => (i === seat ? "You" : opponent);
   let center = "Pot · " + s.pot + " gold" + cardStatus(s),
     controls = "";
-  if (result && (ended || reviewing || phase === "result")) {
+  if (result?.beforeSummon) center="Banish · "+label(1-result.gameWinner)+" cannot summon."+notes(result.events,seat);
+  else if (result && (ended || reviewing || phase === "result")) {
     center =
       "<div>Round " +
       result.round +
@@ -446,7 +447,10 @@ function renderMatch(s) {
   if ($("amount")) {
     refreshRack($("my-rack"), s.r, self, selected);
     const update = () => {
-      $("dice-cost").textContent = price(s.r, [...self.dice.slice(self.frozen?1:0), ...selected]);
+      $("dice-cost").textContent = price(s.r, [...self.dice.slice(held(self).length), ...selected]);
+      const submit=page.querySelector('[data-op="play"]');
+      submit.disabled=!!(phase==="raise" && s.allIn && canAdd(s.r,self,selected));
+      if(s.allIn && phase==="raise") submit.textContent=submit.disabled?"Add another die":"Confirm raise";
       pay = $("amount").valueAsNumber;
       $("credit").textContent = Math.max(
         0,
@@ -463,12 +467,12 @@ async function showCommittedRaise(before, result) {
   if (document.hidden) return;
   const mine = result.players[before.seat];
   const rival = result.players[1 - before.seat];
-  const paid = (p, initial) => ({ ...p, gold: p.gold - initial, initial });
+  const paid = (p, initial) => ({ ...p, gold: p.gold - initial + p.initial, initial });
   renderMatch({
     ...before, phase: "raise", waiting: true, receipt: null,
     self: { ...paid(before.self, mine.initial), dice: mine.dice.filter((_,j)=>j!==mine.bonus) },
     other: paid(before.other, rival.initial),
-    pot: before.pot + mine.initial + rival.initial,
+    pot: before.pot + mine.initial + rival.initial - before.self.initial - before.other.initial,
   });
   await phaseBanner("raise", result.round);
   const main = document.querySelector("main");
@@ -520,7 +524,7 @@ async function sync(op = "poll", fields = {}, returning = false) {
   const entering = !sameRoom || state.phase==="draft";
   if(sameRoom && s.cards){
     const events=rolled?s.result.events:s.events;
-    if(events?.length>state.events?.length) flash(events);
+    if(events?.length && (s.round!==state.round || events.length>state.events?.length)) flash(events);
   }
   if (rolled && state.phase === "summon" && s.result.round === state.round) {
     await showCommittedRaise(state, s.result);
@@ -528,7 +532,7 @@ async function sync(op = "poll", fields = {}, returning = false) {
   if (sameRoom && state.phase==="summon" && (s.phase==="pre" || revealed || s.reaction?.stage==="pre")) {
     await showCommittedRaise(state,{round:s.round,players:s.seat?[s.other,s.self]:[s.self,s.other]});
   }
-  if (revealed || (rolled && !afterRoll(state))) await phaseBanner("fight", rolled?s.result.round:s.round);
+  if (revealed || (rolled && !s.result.beforeSummon && !afterRoll(state))) await phaseBanner("fight", rolled?s.result.round:s.round);
   if (revealed) sound("roll");
   if (!document.hidden) matchSounds(state, s, op, sound);
   state = s;

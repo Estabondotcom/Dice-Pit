@@ -80,8 +80,10 @@ test("favor keeps best, sabotage rerolls only the highest after favor", () => {
   assert.equal(q.sabotaged.old, 11);
 });
 test("resurrection clears cooldown before summon without free payment", () => {
-  const b = start();
+  const b = draft();
   b.g.players[0].cd[20] = 3;
+  send(b, 0, { cards: pre });
+  send(b, 1, { cards: post });
   assert.throws(() => use(b, 0, "resurrection", 4));
   use(b, 0, "resurrection", 20);
   assert.equal(b.g.players[0].cd[20], 0);
@@ -112,7 +114,7 @@ test("freeze reserves payment and delays a critical and divine refund, then star
   assert.equal(b.g.players[1].cd[20], 3);
   assert.equal(b.g.players[1].dice.length, 0);
 });
-test("reinforcement costs 3 outside slots and never refunds or starts cooldown", () => {
+test("reinforcement costs 3 outside slots, can crit and skips cooldown", () => {
   const b = start(post, post, {
     ...defaults,
     delay: { ...defaults.delay, 6: 2 },
@@ -124,7 +126,7 @@ test("reinforcement costs 3 outside slots and never refunds or starts cooldown",
   assert.equal(b.g.pot, 16);
   pass(b, 1);
   pass(b, 0);
-  assert.equal(b.result.players[0].refund, 0);
+  assert.equal(b.result.players[0].refund, 3);
   assert.equal(b.result.players[0].cd[6], 0);
   assert.equal(b.result.players[0].net, 2);
   assert.deepEqual(b.result.players[0].dice, [4, 8, 10, 6]);
@@ -195,19 +197,17 @@ test("bots using all personalities complete matches without stalled decisions", 
   }
 });
 
-test("a resisted Resurrection restores a private pending summon exactly", () => {
-  const b = start(pre, ["nullify", "freeze", "divine"]);
+test("Nullify can stop pre-summon Resurrection and late casts are rejected", () => {
+  const b = draft();
   b.g.players[0].cd[20] = 2;
-  send(b, 1, { add: [4], pay: 12 });
+  send(b, 0, { cards: pre });
+  send(b, 1, { cards: ["nullify", "freeze", "divine"] });
   use(b, 0, "resurrection", 20);
   assert.equal(b.g.phase, "react");
-  assert.equal(visible({ board: b, seat: 0 }).other.initial, 0);
-  assert.ok(!JSON.stringify(visible({ board: b, seat: 0 })).includes('"pay"'));
   use(b, 1, "nullify");
   assert.equal(b.g.players[0].cd[20], 2);
-  assert.deepEqual(b.pending[1], { add: [4], pay: 12 });
-  send(b, 0, { add: [6], pay: 3 });
-  assert.equal(b.g.players[1].credit, 10);
+  assert.equal(b.g.phase, "summon");
+  assert.throws(() => use(b, 0, "resurrection", 20));
 });
 
 test("frozen D20 stays fixed through sabotage, refunds once and does not cost extra under stakes", () => {
@@ -228,15 +228,15 @@ test("frozen D20 stays fixed through sabotage, refunds once and does not cost ex
   assert.equal(b.result.players[1].cd[20], 3);
   assert.equal(b.g.pot, 0);
 });
-test("a full refund cannot duplicate a critical and a bonus D6 has no refund", () => {
+test("a full refund cannot duplicate a critical or prevent a bonus D6 critical", () => {
   const b = start(post, post);
   hands(b, [20], [4], () => 0.99);
   use(b, 0, "reinforce", null, () => 0.99);
   pass(b, 1);
-  assert.throws(() => use(b, 0, "divine", 1));
+  assert.ok(targets(view(b.g, 0), "divine").includes(1));
   use(b, 0, "divine", 0);
   pass(b, 0);
-  assert.deepEqual(b.result.players[0].refunds, [10, 0]);
+  assert.deepEqual(b.result.players[0].refunds, [10, 3]);
 });
 test("declining Nullify releases an ability and stale responses are rejected", () => {
   const b = start(
@@ -283,7 +283,7 @@ test("ability simulation observes the configured cutoff", () => {
 import { roster } from "./supabase/functions/tavern/opponents.js";
 import { computerGame } from "./supabase/functions/tavern/match.js";
 
-test("every ranked opponent plays abilities and the roster uses all eight", () => {
+test("every ranked opponent plays abilities and the roster uses all twelve", () => {
   let seed = 402;
   const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const used = new Set();
@@ -320,7 +320,7 @@ test("every ranked opponent plays abilities and the roster uses all eight", () =
     }
     assert.ok(played.size >= 2, bot.name);
   }
-  assert.equal(used.size, 8);
+  assert.equal(used.size, 12);
 });
 
 test("save Nullify against a hopeless bonus roll and counter a close one", () => {
@@ -340,7 +340,8 @@ import { practiceBoard } from "./tutorial.js";
 test("guided practice wins cleanly, then reverses two losing hands", () => {
   const { board, play } = practiceBoard();
   const { g } = board;
-  const act = input => play({ phase: g.phase, round: g.round, step: g.step, ...input });
+  const act = (input) =>
+    play({ phase: g.phase, round: g.round, step: g.step, ...input });
   act({ cards: ["fortune", "reinforce", "resurrection"] });
   act({ add: [4], pay: 3 });
   assert.equal(g.players[0].credit, 1);
@@ -354,11 +355,18 @@ test("guided practice wins cleanly, then reverses two losing hands", () => {
   act({ add: [10], pay: 5 });
   act({ add: [], pay: 0 });
   act({ pass: true });
-  assert.deepEqual(g.players.map(p => p.total), [5, 7]);
+  assert.deepEqual(
+    g.players.map((p) => p.total),
+    [5, 7],
+  );
   act({ cast: "reinforce", target: null });
-  assert.deepEqual(board.result.players.map(p => p.total), [9, 7]);
+  assert.deepEqual(
+    board.result.players.map((p) => p.total),
+    [9, 7],
+  );
   assert.equal(board.result.winner, 0);
 
+  act({ pass: true });
   act({ add: [20], pay: 10 });
   act({ add: [4], pay: 2 });
   act({ cast: "fortune", target: 0 });
@@ -424,4 +432,215 @@ test("High Stakes doubles Reinforcements to 6g and checks affordability", () => 
   assert.equal(b.g.pot, pot + 6);
   pass(b, 0);
   assert.equal(b.result.players[0].reinforcementFee, 6);
+});
+
+import { powers } from "./abilities.js";
+
+test("all 220 distinct loadouts lock, remain public and reset", () => {
+  const ids = Object.keys(powers);
+  const sets = new Set();
+  for (const [i, a] of ids.entries())
+    for (const [j, b] of ids.entries()) {
+      if (j <= i) continue;
+      for (const c of ids.slice(j + 1)) {
+        const deck = [a, b, c];
+        const game = start(deck, deck);
+        assert.deepEqual(view(game.g, 1).cards, [deck, deck]);
+        assert.deepEqual(game.g.spent, [[], []]);
+        sets.add(deck.join(","));
+      }
+    }
+  assert.equal(sets.size, 220);
+});
+
+test("Resurrection on a rival enables Challenger, with one debit and no secret leak", () => {
+  const b = draft();
+  b.g.players[1].cd[20] = 3;
+  send(b, 0, { cards: ["resurrection", "challenger", "divine"] });
+  send(b, 1, { cards: post });
+  assert.throws(() => use(b, 0, "challenger", 20));
+  use(b, 0, "resurrection", -20);
+  assert.equal(b.g.pot, 0);
+  use(b, 0, "challenger", 20);
+  assert.equal(b.g.pot, 20);
+  assert.deepEqual(
+    b.g.players.map((p) => p.gold),
+    [40, 40],
+  );
+  assert.throws(() => send(b, 0, { add: [20], pay: 10 }));
+  send(b, 0, { add: [4], pay: 2 });
+  assert.deepEqual(view(b.g, 1).forced, [20]);
+  assert.equal(view(b.g, 1).other.dice, undefined);
+  send(b, 1, { add: [], pay: 0 });
+  assert.equal(b.g.pot, 22);
+  assert.deepEqual(
+    b.g.players.map((p) => p.initial),
+    [12, 10],
+  );
+});
+
+test("Banish can be nullified or resurrected, otherwise the last affordable die ends play", () => {
+  const attacking = ["banish", "fortune", "divine"];
+  const duel = (defender) =>
+    start(attacking, defender, { ...defaults, start: 2 });
+  const b = duel(post);
+  use(b, 0, "banish", -4);
+  assert.equal(b.g.winner, 0);
+  assert.ok(b.result.beforeSummon);
+  assert.equal(b.g.pot, 0);
+  const n = duel(["nullify", "divine", "stakes"]);
+  use(n, 0, "banish", -4);
+  assert.equal(n.g.players[1].cd[4], undefined);
+  use(n, 1, "nullify");
+  assert.equal(n.g.phase, "summon");
+  const r = duel(pre);
+  use(r, 0, "banish", -4);
+  assert.equal(r.g.players[1].cd[4], 3);
+  assert.equal(r.g.phase, "setup");
+  use(r, 1, "resurrection", 4);
+  assert.equal(r.g.phase, "summon");
+  assert.equal(r.g.winner, null);
+  const decline = duel(pre);
+  use(decline, 0, "banish", -4);
+  pass(decline, 1);
+  assert.equal(decline.g.winner, 0);
+});
+
+test("Banish blocks the current and next two rounds, cannot stack", () => {
+  const b = start(
+    ["banish", "freeze", "stakes"],
+    ["banish", "divine", "reinforce"],
+  );
+  use(b, 0, "banish", -8);
+  assert.throws(() => use(b, 1, "banish", 8));
+  pass(b, 1);
+  for (let remaining = 3; remaining; remaining--) {
+    if (b.g.phase === "setup") pass(b, 1);
+    assert.equal(b.g.players[1].cd[8], remaining);
+    assert.throws(() => send(b, 1, { add: [8], pay: 4 }));
+    hands(b, [4], [4]);
+    while (b.g.phase === "post") pass(b, b.pending[0] ? 1 : 0);
+  }
+  assert.equal(b.g.players[1].cd[8], 0);
+});
+
+test("High Stakes plus All In and Challenger uses exact prices, including hidden credit", () => {
+  const b = start(["challenger", "allin", "stakes"], post);
+  pass(b, 0);
+  hands(b, [4], [4]);
+  use(b, 0, "stakes");
+  pass(b, 1);
+  use(b, 0, "allin");
+  use(b, 0, "challenger", 12);
+  assert.equal(b.g.pot, 28);
+  assert.deepEqual(
+    b.g.players.map((p) => p.initial),
+    [12, 12],
+  );
+  send(b, 0, { add: [], pay: 12 });
+  send(b, 1, { add: [4, 6], pay: 10 });
+  assert.throws(() => send(b, 0, { add: [], pay: 0 }), /All In/);
+  assert.throws(() => send(b, 0, { add: [4], pay: 0 }), /All In/);
+  send(b, 0, { add: [4, 8], pay: 0 });
+  assert.equal(b.g.players[0].credit, 0);
+  pass(b, 1);
+  assert.equal(b.result.gross, 50);
+  assert.equal(b.g.allIn, false);
+  assert.equal(b.g.stakes, false);
+  assert.deepEqual(b.g.forced, []);
+});
+
+test("both Freeze cards can reserve distinct dice on the same side and hold both rolls", () => {
+  const b = start(post, post);
+  hands(b, [12, 20], [4], sequence(0.95, 0.05, 0));
+  use(b, 0, "freeze", -1);
+  assert.throws(() => use(b, 1, "freeze", 0));
+  use(b, 1, "freeze", 1);
+  pass(b, 0);
+  pass(b, 1);
+  assert.equal(b.g.pot, 16);
+  assert.deepEqual(b.g.players[0].dice, [12, 20]);
+  hands(b, [], [4]);
+  assert.deepEqual(b.g.players[0].rolls, [12, 2]);
+  pass(b, 1);
+  pass(b, 0);
+  assert.equal(b.result.players[0].refund, 6);
+  assert.equal(b.g.players[0].cd[12], 2);
+  assert.equal(b.g.players[0].cd[20], 3);
+});
+
+test("Sacrifice uses size, cancels frozen reserves and prevents refunds for removed dice", () => {
+  const b = start(["sacrifice", "divine", "reinforce"], post);
+  hands(b, [12, 4], [10, 20], sequence(0.1, 0.5, 0.85, 0));
+  use(b, 0, "divine", 0);
+  use(b, 1, "freeze", -1);
+  assert.throws(() => use(b, 0, "sacrifice", "0:1"));
+  use(b, 0, "sacrifice", "0:0");
+  assert.deepEqual(
+    b.g.players.map((p) => p.total),
+    [3, 1],
+  );
+  assert.throws(() => use(b, 1, "divine", 0));
+  pass(b, 1);
+  pass(b, 0);
+  assert.equal(b.result.reserve, 0);
+  assert.equal(b.result.award, 23);
+  assert.equal(b.result.players[0].refund, 0);
+  assert.equal(b.g.players[0].cd[12], 2);
+  assert.equal(b.g.players[1].cd[10], 1);
+});
+
+test("Divine refunds a doubled bonus D6 once even on a critical", () => {
+  const b = start(["stakes", "divine", "reinforce"], post);
+  hands(b, [4], [4]);
+  use(b, 0, "stakes");
+  pass(b, 1);
+  pass(b, 0);
+  hands(b, [4], [4]);
+  pass(b, 1);
+  use(b, 0, "reinforce", null, () => 0.99);
+  use(b, 0, "divine", 1);
+  assert.deepEqual(b.result.players[0].refunds, [0, 6]);
+});
+
+test("Nullify cancels new cards before dice, gold or future effects change", () => {
+  const counters = ["nullify", "divine", "freeze"];
+  const b = start(["challenger", "allin", "sacrifice"], counters);
+  use(b, 0, "challenger", 20);
+  assert.equal(b.g.pot, 0);
+  assert.deepEqual(b.g.players[0].dice, []);
+  use(b, 1, "nullify");
+  assert.equal(b.g.pot, 0);
+  assert.equal(b.g.phase, "summon");
+  for (const id of ["allin", "sacrifice"]) {
+    const duel = start(["sacrifice", "allin", "divine"], counters);
+    hands(duel, [12], [10], sequence(0.1, 0.8));
+    const before = structuredClone(duel.g.players);
+    use(duel, 0, id, id === "sacrifice" ? "0:0" : null);
+    assert.equal(duel.result, null);
+    assert.deepEqual(duel.g.players, before);
+    use(duel, 1, "nullify");
+    assert.deepEqual(duel.g.players, before);
+    assert.ok(!duel.g.nextAllIn);
+    assert.throws(() => use(duel, 0, id));
+  }
+});
+
+test("All In counts a free frozen slot and allows a hold when no die is affordable", () => {
+  const b = start(["freeze", "allin", "divine"], post, {
+    ...defaults,
+    start: 10,
+  });
+  hands(b, [8], [8]);
+  use(b, 0, "freeze", -1);
+  pass(b, 1);
+  use(b, 0, "allin");
+  pass(b, 0);
+  send(b, 0, { add: [10], pay: 5 });
+  send(b, 1, { add: [12], pay: 6 });
+  for (const i of [0, 1]) send(b, i, { add: [], pay: 0 });
+  assert.equal(b.g.phase, "post");
+  assert.deepEqual(b.g.players[0].dice, [8, 10]);
+  assert.equal(b.g.players[0].gold, 1);
+  assert.equal(b.g.players[1].gold, 0);
 });

@@ -1,3 +1,4 @@
+import { held, canAdd } from "./engine.js";
 import { dice, price, sum, strategies } from "./config.js";
 const combos = [[]];
 for (const d of dice) combos.push(...combos.map((a) => [...a, d]));
@@ -42,7 +43,9 @@ function downtime(r, hand, cd) {
   }
   return lost;
 }
-function prediction({ other: o, r, phase }, m, adaptive) {
+function prediction({ other: o, r, phase, forced = [] }, m, adaptive) {
+  const locked = [...held(o).map((x) => x.die), ...forced];
+  const known = sum(held(o).map((x) => x.value)) + mean(forced);
   const pattern = repeating(m.recent);
   let lost = 0,
     bet = 0,
@@ -59,14 +62,14 @@ function prediction({ other: o, r, phase }, m, adaptive) {
     square = 0;
   for (const a of combos) {
     if (
-      (!a.length && !o.frozen) ||
-      a.length + Number(!!o.frozen) > r.max ||
-      a.some((d) => o.cd[d] || d === o.frozen?.die)
+      (!a.length && !locked.length) ||
+      a.length + locked.length > r.max ||
+      a.some((d) => o.cd[d] || locked.includes(d))
     )
       continue;
-    const c = price(r, a);
+    const c = price(r, a) + price(r, forced);
     if (c > o.gold + o.initial || (!r.extra && c < o.initial)) continue;
-    const power = mean(a) + (o.frozen?.value || 0);
+    const power = mean(a) + known;
     let w = Math.exp(
       -Math.abs(c - target) /
         (c < target ? 3 + 7 * (m.extra || 0) : 4 + 5 * (m.raises || 0)),
@@ -82,10 +85,9 @@ function prediction({ other: o, r, phase }, m, adaptive) {
     refund += w * sum(a.map((d) => Math.floor(r.cost[d] * r.mult) / d));
     mass += w;
     total += w * power;
-    square += w * (variance(a) + power ** 2);
+    square += w * (variance(a) + variance(forced) + power ** 2);
   }
-  if (!mass)
-    return { avg: o.frozen?.value || 1, lost: 0, bet: 0, refund: 0, v: 1 };
+  if (!mass) return { avg: known || 1, lost: 0, bet: 0, refund: 0, v: 1 };
   const avg = total / mass;
   return {
     avg,
@@ -119,18 +121,19 @@ export function choose(name, v, m = {}, rand = Math.random) {
   const { r, self: p, phase, pot, other } = v;
   const opening = phase === "summon";
   const scripted = strategies.slice(0, 5).includes(name);
-  if (scripted && !opening) return { add: [], pay: 0 };
+  if (scripted && !opening && !v.allIn) return { add: [], pay: 0 };
   const options = [];
   for (const add of combos) {
     if (
-      (opening && !p.frozen && !add.length) ||
+      (opening && !p.dice.length && !add.length) ||
       add.length + p.dice.length > r.max ||
       add.some((d) => p.cd[d] || p.dice.includes(d))
     )
       continue;
     const cost = price(r, add),
       pay = Math.max(0, cost - p.credit);
-    if (pay <= p.gold) options.push({ add, pay });
+    if (pay <= p.gold && (opening || !v.allIn || !canAdd(r, p, add)))
+      options.push({ add, pay });
   }
   if (scripted) return fixed(name, options, p);
   if (name === "Random") {
@@ -153,14 +156,14 @@ export function choose(name, v, m = {}, rand = Math.random) {
     high = -Infinity;
   for (const x of options) {
     const hand = [...p.dice, ...x.add];
-    const rolling = p.frozen ? hand.slice(1) : hand;
+    const rolling = hand.slice(held(p).length);
     const largest = Math.max(0, ...rolling);
     // Exact expected gain from taking the better of two independent rolls.
     const boost =
       favor && largest >= (deceptive ? 10 : 12)
         ? (largest ** 2 - 1) / (6 * largest)
         : 0;
-    const power = mean(rolling) + (p.frozen?.value || 0) + boost;
+    const power = mean(rolling) + sum(held(p).map((x) => x.value)) + boost;
     let score;
     if (name === "Aggressive")
       score = power + rand() * 5 - 0.1 * downtime(r, hand, p.cd);

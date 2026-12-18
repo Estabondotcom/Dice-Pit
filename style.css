@@ -1110,3 +1110,8 @@ input[readonly] {
 }
 .training.lesson-result #human .rack,
 .training.lesson-result #human .belt { display: none; }
+.public-rack { display:grid; grid-template-columns:repeat(6,1fr); width:100%; gap:3px; margin:8px auto; font: 13px/1.5 system-ui; }
+.public-rack span { background:#201912; border:1px solid #82603d; color:var(--gold); border-radius:5px; padding:4px 0; }
+.public-rack .resting { background:#16191d; color:#abb1bc; border-color:#51545a; }
+.roll.removed { opacity:.48; filter:grayscale(1); text-decoration:line-through; }
+.spell-detail [data-target] { min-height:44px; }

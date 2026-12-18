@@ -1,6 +1,6 @@
-import { practiceBoard, coach } from "./tutorial.js?v=14";
+import { practiceBoard, coach } from "./tutorial.js?v=15";
 const training = new URLSearchParams(location.search).has("tutorial");
-import { cooldownTable, rulebook } from "./rules.js?v=13";
+import { cooldownTable, rulebook } from "./rules.js?v=15";
 import { matchup, phaseBanner } from "./phase.js";
 import { sound, setSound, roundSounds } from "./sound.js";
 import { dieStatus, refreshRack } from "./rack.js";
@@ -12,9 +12,9 @@ import {
   original,
   strategies,
 } from "./config.js";
-import { view, minimum } from "./engine.js";
-import { companion, move } from "./abilities.js?v=13";
-import { draftHTML, belt, special, windowHTML, cardClick, notes, details, afterRoll, flash, status as cardStatus } from "./cards.js?v=13";
+import { view, minimum, held, canAdd, removed } from "./engine.js";
+import { companion, move } from "./abilities.js?v=15";
+import { draftHTML, belt, special, windowHTML, cardClick, notes, details, afterRoll, flash, status as cardStatus } from "./cards.js?v=15";
 import { die, coin, portrait, pile, netBadge } from "./art.js";
 const $ = (id) => document.getElementById(id);
 const html = (id, s) => ($(id).innerHTML = s);
@@ -53,6 +53,7 @@ if (!prefs.startMigrated) {
   prefs.startMigrated = true;
   save("prefs", prefs);
 }
+for (const d of dice) prefs.r.delay[d]=Math.min(3,prefs.r.delay[d]);
 prefs.r.roundLimit ??= defaults.roundLimit;
 if (!prefs.limitMigrated) {
   if (prefs.r.roundLimit === 100) prefs.r.roundLimit = defaults.roundLimit;
@@ -96,7 +97,7 @@ function prepare(preserve=false) {
   table.hidden=!stage.hidden;
   if(!stage.hidden){
     table.querySelector("#arena")?.setAttribute("id","table-arena");
-    $("phase").textContent=g.phase==="draft"?"Prepare for battle":"Round "+g.round+" · "+({pre:"Pre-roll",post:"Post-roll",react:"Reaction"})[g.phase];
+    $("phase").textContent=g.phase==="draft"?"Prepare for battle":"Round "+g.round+" · "+({setup:"Pre-summon",pre:"Pre-roll",post:"Post-roll",react:"Reaction"})[g.phase];
     stage.innerHTML=g.phase==="draft"?draftHTML(chosen,false):windowHTML(view(g,0),prefs.ai);
     $("last").innerHTML="";
   }else{
@@ -138,12 +139,13 @@ function update() {
   html(
     "info",
     "<div>Dice cost <b>" +
-      price(g.r, [...p.dice.slice(p.frozen?1:0), ...selected]) +
+      price(g.r, [...p.dice.slice(held(p).length), ...selected]) +
       "</b></div><div>Credit <b>" +
       Math.max(0, (pay || 0) + p.credit - price(g.r, selected)) +
       "</b></div>",
   );
   const raising = g.phase === "raise";
+  $("action").disabled=!!(raising && g.allIn && canAdd(g.r,p,selected));
   $("minus").hidden = $("plus").hidden = raising;
   $("minus").disabled = pay <= min() || !g.r.extra;
   $("plus").disabled = pay >= p.gold || !g.r.extra;
@@ -156,6 +158,7 @@ function update() {
         ? "Commit extra gold to bluff or spend it as credit during the raise."
         : "Commit the exact cost of your dice.",
   );
+  if ($("action").disabled) hint("All In · Add another affordable die.");
   if (!Number.isInteger(pay) || pay < min() || pay > p.gold)
     hint("Enter whole gold between " + min() + " and " + p.gold + ".");
 }
@@ -192,7 +195,7 @@ async function advance(input) {
     else move(board,0,action);
     const h=previous!==board.result?board.result:null;
     const now=view(g,0);
-    const rolled=!!h || afterRoll(now);
+    const rolled=!!h && !h.beforeSummon || afterRoll(now);
     const newEvents=(h?.events||g.events).slice(prev.events.length);
     if(!prefs.fast)flash(newEvents);
     if(training && input?.cast==="reinforce") sound("roll");
@@ -285,7 +288,7 @@ function side(p, i) {
 const who = (i) => (i === 0 ? "You" : prefs.ai);
 const netGold = (p) => netBadge(p.net);
 const outcome = (h) =>
-  h.winner === null
+  h.beforeSummon ? "Banish · "+who(h.gameWinner)+" won" : h.winner === null
     ? "Tie · " + h.carry + (h.gameWinner === null ? " carried" : " left in pot")
     : who(h.winner) + (h.winner ? " wins · " : " win · ") + netGold(h.players[h.winner]);
 const duels = (h) =>
@@ -331,11 +334,12 @@ function render() {
           g.pot +
           ' <i>gold</i></div></div><div class="prompt">' +
           (g.phase === "summon"
-            ? me().frozen ? "Frozen die ready · Add dice or hold" : "Select " +
+            ? me().dice.length ? "Locked dice ready · Add dice or hold" : "Select " +
               (g.r.max === 1 ? "one die" : "1–" + g.r.max + " dice") +
               " to summon"
             : "Raise or hold") +
           "</div>"
+      : h.beforeSummon ? "Banish · "+who(1-h.gameWinner)+" cannot summon. "+notes(h.events,0)
       : '<div class="rolls">' +
           [1, 0]
             .map((i) => {
@@ -347,7 +351,7 @@ function render() {
                   .map(
                     (d, j) =>
                       '<div class="roll ' +
-                      (p.rolls[j] === d ? "crit" : "") +
+                      (removed(p,j) ? "removed" : p.rolls[j] === d ? "crit" : "") +
                       '">' +
                       die(d, p.rolls[j]) +
                       "D" +
@@ -463,7 +467,7 @@ function rulesForm(r) {
     dice.map((d) => field("d" + d, "D" + d + " cost", r.cost[d])).join("") +
     field("max", "Dice limit", r.max, 1, 6) +
     dice
-      .map((d) => field("cd" + d, "D" + d + " cooldown", r.delay[d], 0, 100))
+      .map((d) => field("cd" + d, "D" + d + " cooldown", r.delay[d], 0, 3))
       .join("") +
     field("mult", "Refund multiplier", r.mult, 0, 100, 0.01) +
     field("extra", "Allow initial overpayment", r.extra) +
@@ -674,7 +678,7 @@ function simulationForm(r) {
 dialog.onclose = () => worker?.terminate();
 function runSim(f, r) {
   worker?.terminate();
-  worker = new Worker(new URL("./worker.js?v=13", import.meta.url), {
+  worker = new Worker(new URL("./worker.js?v=15", import.meta.url), {
     type: "module",
   });
   const count = +f.count.value;

@@ -1,4 +1,4 @@
-import { draft, move } from "./abilities.js?v=13";
+import { draft, move } from "./abilities.js?v=15";
 import { defaults } from "./config.js";
 
 export function tutorial(invited = false) {
@@ -103,6 +103,11 @@ function instruction({ phase, round }, chosen, selected, pay) {
         "Lock your three cards. Both players can see them. Each works once per match.",
       ],
     ][chosen.length];
+  if (phase === "setup")
+    return [
+      "[data-pass]",
+      "Resurrection could clear your D10 cooldown before summoning. Pass to save it and use the D20.",
+    ];
   if (phase === "summon") {
     if (!selected.length)
       return [
@@ -222,8 +227,9 @@ export function coach() {
     const result = ["result", "over"].includes(g.phase);
     document.body.classList.toggle("lesson-result", result);
     if (result) {
-      document.getElementById("arena").style.scrollMarginTop = tip.offsetHeight + 6 + "px";
-      document.getElementById("arena").scrollIntoView({block:"start"});
+      document.getElementById("arena").style.scrollMarginTop =
+        tip.offsetHeight + 6 + "px";
+      document.getElementById("arena").scrollIntoView({ block: "start" });
       return;
     }
     const bounds = target.getBoundingClientRect();

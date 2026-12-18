@@ -1,5 +1,5 @@
 import { game, commit, next, view } from "./engine.js";
-import { draft, loadout, move, strategy } from "./abilities.js?v=13";
+import { draft, loadout, move, strategy } from "./abilities.js?v=15";
 import { dice } from "./config.js";
 import { choose, observe } from "./ai.js";
 export function simulate(
@@ -58,7 +58,7 @@ export function simulate(
         h = commit(g, "raise", actions(), rng);
       }
       rounds++;
-      ties += Number(h.players[0].total === h.players[1].total);
+      ties += Number(!h.beforeSummon && h.players[0].total === h.players[1].total);
       carries += Number(h.carry > 0 && h.gameWinner === null);
       peak = Math.max(peak, h.gross);
       sudden += Number(h.sudden.length > 0);

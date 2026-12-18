@@ -85,7 +85,7 @@ const browser = await chromium.launch({
 try {
   async function draftCards(p, cards=["fortune","sabotage","resurrection"]){
     await p.waitForSelector(".deck");
-    assert.equal(await p.locator("[data-pick]").count(),8);
+    assert.equal(await p.locator("[data-pick]").count(),12);
     assert.ok(await p.isDisabled("[data-lock]"));
     for(const id of cards)await p.tap('[data-pick="'+id+'"]');
     await p.tap("[data-lock]");
@@ -93,6 +93,8 @@ try {
   const solo = await browser.newPage({
     hasTouch: true, isMobile: true, viewport: { width: 375, height: 812 },
   });
+  // Keep the existing solo animation test independent of random rival decks.
+  await solo.addInitScript(()=>{Math.random=()=>0.21;});
   await solo.route("http://localhost/**", route =>
     route.fulfill({ path: process.cwd() + new URL(route.request().url()).pathname }));
   await solo.addInitScript(() => { if (!localStorage.getItem("pit-season-2")) localStorage.setItem("pit-stats", "{\"Tactical\":{\"wins\":9}}"); });
@@ -122,6 +124,7 @@ try {
   await solo.waitForSelector("#arena .roll");
   assert.equal(await solo.locator(".phase-veil").count(), 0);
   await solo.tap("#action");
+  await solo.tap("[data-pass]");
   await solo.waitForSelector('[data-phase="summon"]');
   for (const d of [4, 6, 8]) await solo.tap(`#human [data-d="${d}"]`);
   await solo.tap("#action");
@@ -136,6 +139,26 @@ try {
     return [...arena.querySelectorAll(".net-change")].map(el => getComputedStyle(el).color);
   });
   assert.deepEqual(colors, ["rgb(104, 239, 146)", "rgb(255, 121, 121)", "rgb(255, 255, 255)"]);
+  // Exercise both sides of the new setup window and a paired removal
+  // using the real solo controls. The tactical deck counters Banish.
+  await solo.emulateMedia({reducedMotion:"reduce"});
+  await solo.reload();
+  await draftCards(solo,["banish","challenger","sacrifice"]);
+  await solo.tap('[data-spell=banish][data-state=Ready]');
+  await solo.getByRole("button",{name:"Rival · D20",exact:true}).tap();
+  await solo.tap('[data-spell=challenger][data-state=Ready]');
+  await solo.getByRole("button",{name:"Both · D12 · 6g each",exact:true}).tap();
+  await solo.waitForSelector('#human [data-d="12"].locked:disabled');
+  assert.match(await solo.innerText("#arena"),/D12 locked/);
+  await solo.tap('#human [data-d="20"]');
+  await solo.tap("#action");
+  await solo.waitForSelector("text=Confirm raise");
+  await solo.waitForTimeout(600); // Reduced motion removes the normal interval between taps.
+  await solo.tap("#action");
+  await solo.tap('[data-spell=sacrifice][data-state=Ready]');
+  await solo.locator("[data-target]").first().tap();
+  await solo.waitForSelector(".roll.removed");
+  assert.equal(await solo.locator(".roll.removed").count(),2);
   await solo.close();
 
   let holdPoll;
@@ -251,6 +274,7 @@ try {
       await p.waitForSelector("#action.guided");
       assert.match(await p.innerText("#arena"), /= 9/);
       await tap("#action");
+      await tap("[data-pass]");
       await tap('#human [data-d="20"]');
       await tap("#action");
       await tap('#human [data-d="4"]');
@@ -284,7 +308,7 @@ try {
   assert.equal(await rules.locator("tbody tr").count(), 6);
   assert.match(await rules.locator("tbody tr").last().innerText(), /3 rounds.*Round 5/);
   await rules.locator("#abilities summary").tap();
-  assert.equal(await rules.locator("#abilities b").count(), 8);
+  assert.equal(await rules.locator("#abilities b").count(), 12);
   await rules.locator("#ranked summary").tap();
   assert.match(await rules.innerText(), /seven days/);
   await bob.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
@@ -407,8 +431,12 @@ try {
   await bob.waitForSelector("text=By surrender");
   await bob.tap("text=Return to lobby");
   await bob.waitForSelector("#find");
+  // Select Sven's original deck for the ranked resume path.
+  const random = crypto.getRandomValues;
+  crypto.getRandomValues = array => array.fill(0);
   await bob.click("[data-op=computer]");
   await draftCards(bob);
+  crypto.getRandomValues = random;
   await bob.waitForSelector(".versus");
   assert.equal(await bob.locator(".combatant div").last().textContent(), "Bob");
   await bob.waitForSelector(".bot-label");
@@ -427,6 +455,8 @@ try {
   assert.equal(await bob.locator("#arena .roll").count(), 0);
   await bob.waitForSelector("text=Round 1 · Results");
   await bob.click("[data-op=next]");
+  await bob.waitForSelector("#amount, [data-pass]");
+  if(await bob.locator("[data-pass]").count()) await bob.tap("[data-pass]");
   await bob.waitForSelector("text=Summon dice");
   await bob.click("[data-op=resign]");
   await bob.waitForSelector("text=Defeat");

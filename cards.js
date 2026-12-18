@@ -1,9 +1,31 @@
-import { powers, targets, reinforcementCost } from "./abilities.js?v=13";
+import { held, freezes, removed, canAdd } from "./engine.js";
+import { dice } from "./config.js";
+import { powers, targets, reinforcementCost } from "./abilities.js?v=15";
 import { die } from "./art.js";
 
 const cube =
   '<path d="M32 7 53 18V43L32 56 11 43V18ZM11 18 32 30 53 18M32 30V56"/><circle cx="32" cy="18" r="2"/><circle cx="21" cy="34" r="2"/><circle cx="42" cy="35" r="2"/>';
 const art = {
+  challenger: [
+    "#a6dbff",
+    '<path fill="#233753" d="M9 4 18 8 51 47 47 51 8 15ZM55 4 46 8 13 47 17 51 56 15Z"/><path stroke-width="4" d="M6 38 25 56M39 56 58 38M14 49 6 57M50 49 58 57"/><g transform="translate(17 32) scale(.47)">' +
+      cube +
+      "</g>",
+  ],
+  banish: [
+    "#ce81ff",
+    '<ellipse cx="32" cy="43" rx="28" ry="13"/><ellipse cx="32" cy="43" rx="21" ry="8"/><path d="M8 17 13 29M55 12 50 31M33 3V9"/><g transform="translate(19 6) rotate(14) scale(.59)">' +
+      cube +
+      '</g><path stroke-width="4" d="M12 45Q32 56 52 45"/>',
+  ],
+  allin: [
+    "#fd9d52",
+    '<path fill="#5c361b" d="M7 8 25 4 35 15 50 12 54 21 47 33 28 39 13 28Z"/><path d="M15 29 35 15M21 34 40 16M29 36 46 16M12 13 27 9M5 39Q31 51 59 39L49 57H15Z"/><ellipse cx="45" cy="37" rx="9" ry="4"/><ellipse cx="19" cy="40" rx="8" ry="3"/><path d="M26 49 32 55 38 49"/>',
+  ],
+  sacrifice: [
+    "#ff597e",
+    '<path fill="#581322" d="M5 37H59V43H5ZM14 44H50L55 59H9Z"/><path d="M28 33 10 24 13 9 28 4 23 15 30 18 21 24ZM37 33 52 25 54 10 37 5 32 14 39 17 31 25ZM13 9 23 15M54 10 39 17M7 30 3 25M58 30 62 23"/><path fill="currentColor" d="M32 43Q20 56 32 56Q44 56 32 43Z"/>',
+  ],
   fortune: [
     "#ffd666",
     cube +
@@ -55,7 +77,7 @@ export function card(id, attrs, small = false) {
   return `<button type="button" class="spell" style="--ink:${art[id][0]}" title="${powers[id].join(" · ")}" ${attrs}>${face(id, small)}</button>`;
 }
 export function draftHTML(chosen, waiting) {
-  return `<div class="draft"><h2>Choose three abilities</h2><p>One use per card. Both hands are public after selection.</p><div class="deck">${Object.keys(
+  return `<div class="draft"><h2>Choose three abilities</h2><p>Pick 3 of 12. Each works once. Both sets become public when locked.</p><div class="deck">${Object.keys(
     powers,
   )
     .map((id) =>
@@ -76,7 +98,11 @@ export function belt(s, other = false) {
       .map((id) => {
         const spent = s.spent[i].includes(id);
         const ready = !other && targets(s, id).length;
-        const short = !other && id === "reinforce" && s.phase === "post" && s.self.gold < reinforcementCost(s);
+        const short =
+          !other &&
+          id === "reinforce" &&
+          s.phase === "post" &&
+          s.self.gold < reinforcementCost(s);
         return card(
           id,
           `data-spell="${id}" data-side="${i}" data-state="${spent ? "Spent" : short ? `Need ${reinforcementCost(s)}g` : ready ? "Ready" : "Held"}"`,
@@ -93,7 +119,11 @@ export function notes(events, seat) {
         events
           .map(
             (e) =>
-              (e.actor === seat ? "You" : "Rival") + " · " + powers[e.id][0],
+              (e.actor === seat ? "You" : "Rival") +
+              " · " +
+              powers[e.id][0] +
+              (e.target != null ? " D" + Math.abs(e.target) : "") +
+              (e.cancelled ? " (cancelled)" : ""),
           )
           .join(" → ") +
         "</p>"
@@ -106,26 +136,46 @@ export function details(p) {
     lines.push(
       "Sabotage " + p.sabotaged.old + " → " + p.rolls[p.sabotaged.index],
     );
-  if (p.bonus != null) lines.push("Bonus D6 · " + p.rolls[p.bonus]);
-  if (p.freeze != null)
-    lines.push("Frozen D" + p.dice[p.freeze] + " · " + p.rolls[p.freeze]);
-  if (p.divine != null) lines.push("Divine D" + p.dice[p.divine]);
+  if (p.bonus != null)
+    lines.push(
+      "Bonus D6 · " +
+        p.rolls[p.bonus] +
+        (p.reinforcementFee ? " · " + p.reinforcementFee + "g paid" : ""),
+    );
+  for (const j of freezes(p))
+    lines.push("Frozen D" + p.dice[j] + " · " + p.rolls[j]);
+  for (const j of p.removed ?? [])
+    lines.push("Removed D" + p.dice[j] + " · " + p.rolls[j]);
+  if (p.divine != null && !removed(p, p.divine))
+    lines.push("Divine D" + p.dice[p.divine]);
   return lines.length
     ? '<div class="spell-log">' + lines.join(" · ") + "</div>"
     : "";
 }
 export function status(s) {
-  const frozen = [s.self, s.other]
-    .map((p, i) =>
-      p.frozen
-        ? (i ? "Rival" : "You") +
-          " · Frozen D" +
-          p.frozen.die +
-          " = " +
-          p.frozen.value
-        : "",
-    )
-    .filter(Boolean);
+  const frozen = [s.self, s.other].flatMap((p, i) =>
+    held(p).map(
+      (x) => (i ? "Rival" : "You") + " · Frozen D" + x.die + " = " + x.value,
+    ),
+  );
+  for (const d of s.forced ?? [])
+    frozen.push(
+      "Challenger · D" + d + " locked · " + s.r.cost[d] + "g paid each",
+    );
+  if (s.allIn)
+    frozen.push("All In · Fill affordable slots by the end of Raise");
+  if (s.nextAllIn) frozen.push("All In next round");
+  if (s.phase === "summon" || s.phase === "raise")
+    for (const e of s.events ?? []) {
+      if (e.id === "banish" && !e.cancelled) {
+        const mine = (e.actor === s.seat) === e.target > 0;
+        const d = Math.abs(e.target);
+        if ((mine ? s.self : s.other).cd[d])
+          frozen.push(
+            (mine ? "Your" : "Rival") + " D" + d + " banished · 3 rounds",
+          );
+      }
+    }
   if (s.stakes) frozen.push("High Stakes · Double costs");
   if (s.nextStakes) frozen.push("Double costs next round");
   return frozen.length
@@ -133,43 +183,97 @@ export function status(s) {
     : "";
 }
 export const special = (phase) =>
-  ["draft", "pre", "post", "react"].includes(phase);
+  ["draft", "setup", "pre", "post", "react"].includes(phase);
 export const afterRoll = (s) =>
   s.phase === "post" || s.reaction?.stage === "post";
+function targetLabel(s, id, j, reacting = false) {
+  if (j == null)
+    return id === "reinforce"
+      ? "Activate · " + reinforcementCost(s) + "g"
+      : "Activate";
+  const own = reacting ? s.other : s.self,
+    rival = reacting ? s.self : s.other;
+  const label = (mine) => (mine !== reacting ? "You" : "Rival");
+  const roll = (hand, k) =>
+    "D" +
+    hand.dice[k] +
+    (hand.rolls ? " · " + hand.rolls[k] : "") +
+    (hand.bonus === k ? " (bonus)" : "");
+  if (id === "challenger")
+    return "Both · D" + j + " · " + s.r.cost[j] + "g each";
+  if (id === "banish" || id === "resurrection")
+    return label(j > 0) + " · D" + Math.abs(j);
+  if (id === "freeze")
+    return label(j < 0) + " · " + roll(j < 0 ? own : rival, j < 0 ? -1 - j : j);
+  if (id === "sacrifice") {
+    const [a, b] = j.split(":").map(Number);
+    return (
+      label(true) +
+      " " +
+      roll(own, a) +
+      " ↔ " +
+      label(false) +
+      " " +
+      roll(rival, b)
+    );
+  }
+  return roll(own, j);
+}
+function roster(p, r, label) {
+  return (
+    "<small>" +
+    label +
+    '</small><div class="public-rack">' +
+    dice
+      .map(
+        (d) =>
+          '<span class="' +
+          (p.cd[d] ? "resting" : "") +
+          '">D' +
+          d +
+          "<br>" +
+          (p.cd[d] ? "◷ " + p.cd[d] : r.cost[d] + "g") +
+          "</span>",
+      )
+      .join("") +
+    "</div>"
+  );
+}
 export function windowHTML(s, label) {
   const reaction = s.phase === "react",
-    post = afterRoll(s);
+    post = afterRoll(s),
+    setup = (s.reaction?.stage ?? s.phase) === "setup";
   const title = reaction
     ? "Reaction"
     : post
       ? "After the roll"
-      : "Before the roll";
+      : setup
+        ? "Before summoning"
+        : "Before the roll";
   const hand = (p, name) =>
-    `<div class="rolls"><div>${name}${p.dice.map((d, j) => `<div class="${post ? "roll" : "unrolled"}">${die(d, p.rolls?.[j] ?? d)}D${d}</div>`).join("")}${post ? " = " + p.total : ""}</div></div>${details(p)}`;
+    `<div class="rolls"><div>${name}${p.dice.map((d, j) => `<div class="${post ? "roll" : "unrolled"}${removed(p, j) ? " removed" : ""}">${die(d, p.rolls?.[j] ?? d)}D${d}</div>`).join("")}${post ? " = " + p.total : ""}</div></div>${details(p)}`;
   const target = s.reaction;
-  const victim = target?.id === "freeze" ? s.self : s.other;
   const dieTarget =
     target && !target.counter && target.target != null && !s.waiting
-      ? " · D" +
-        (target.id === "resurrection"
-          ? target.target
-          : victim.dice[target.target]) +
-        (post ? " (" + victim.rolls[target.target] + ")" : "")
+      ? " · " + targetLabel(s, target.id, target.target, true)
       : "";
+  const rescue = setup && !s.self.dice.length && !canAdd(s.r, s.self);
   const prompt = reaction
     ? (target.counter ? "Nullify" : powers[target.id][0]) +
       dieTarget +
       " · " +
       (s.waiting ? "Reaction pending" : "Cancel with Nullify or allow it.")
-    : "Use a highlighted card or pass for this window.";
+    : rescue
+      ? "No affordable die remains. Use Resurrection now or lose the match."
+      : "Use a highlighted card or pass for this window.";
   return `<div class="ability-window">
  <strong>${label} · ${s.other.gold} gold</strong>${belt(s, true)}
  <div id="arena"><h3>${title} · ${s.pot} gold</h3>${status(s)}
- ${post ? hand(s.other, label) : "Opponent dice hidden"}
- ${hand(s.self, "You")}${notes(s.events, s.seat)}</div>
+ ${setup ? roster(s.other, s.r, "Rival") : post ? hand(s.other, label) : "Opponent dice hidden"}
+ ${setup ? roster(s.self, s.r, "You") : hand(s.self, "You")}${notes(s.events, s.seat)}</div>
  <strong>You · ${s.self.gold} gold</strong>${belt(s)}
  <p>${s.waiting ? "Waiting for " + label : prompt}</p>
- ${s.waiting ? "" : `<button type="button" data-pass class="primary">${reaction ? "Allow ability" : "Pass · " + title}</button>`}</div>`;
+ ${s.waiting ? "" : `<button type="button" data-pass class="primary">${reaction ? "Allow ability" : rescue ? "Pass and lose" : "Pass · " + title}</button>`}</div>`;
 }
 let popup;
 export function closeCard() {
@@ -191,7 +295,7 @@ export function cardClick(event, s, chosen, send) {
     }
     const deck = b.closest(".draft");
     deck.querySelector("p").textContent =
-      "One use per card. Both hands are public after selection.";
+      "Pick 3 of 12. Each works once. Both sets become public when locked.";
     b.setAttribute("aria-pressed", chosen.includes(id));
     const lock = deck.querySelector("[data-lock]");
     lock.disabled = chosen.length !== 3;
@@ -211,16 +315,7 @@ export function cardClick(event, s, chosen, send) {
       `<div class="spell" style="--ink:${art[id][0]}">${face(id)}</div><p>${b.dataset.state}</p>` +
       options
         .map((j, k) => {
-          const p = id === "freeze" ? s.other : s.self;
-          const text =
-            j === null
-              ? (id === "reinforce" ? `Activate · ${reinforcementCost(s)}g` : "Activate")
-              : id === "resurrection"
-                ? "Restore D" + j
-                : "D" +
-                  p.dice[j] +
-                  (p.rolls ? " · " + p.rolls[j] : "") +
-                  (p.bonus === j ? " (bonus)" : "");
+          const text = targetLabel(s, id, j);
           return `<button data-target="${k}">${text}</button>`;
         })
         .join("") +

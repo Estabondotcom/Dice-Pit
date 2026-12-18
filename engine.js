@@ -12,6 +12,22 @@ export function game(r = defaults) {
     players: pair(() => ({ gold: r.start, cd: {}, ...blank() })),
   };
 }
+// Frozen dice occupy the leading slots. Support earlier one-die saves.
+export const held = (p) => p.held ?? (p.frozen ? [p.frozen] : []);
+export const freezes = (p) => p.freezes ?? (p.freeze == null ? [] : [p.freeze]);
+export const removed = (p, j) => p.removed?.includes(j) ?? false;
+export function canAdd(r, p, add = []) {
+  return (
+    p.dice.length + add.length < r.max &&
+    dice.some(
+      (d) =>
+        !p.cd[d] &&
+        !p.dice.includes(d) &&
+        !add.includes(d) &&
+        r.cost[d] + price(r, add) <= p.gold + p.credit,
+    )
+  );
+}
 export function view(g, i) {
   const { r, round, phase, pot, players } = g;
   const rival = players[1 - i];
@@ -23,6 +39,10 @@ export function view(g, i) {
         spent: g.spent,
         stakes: g.stakes,
         nextStakes: g.nextStakes,
+        allIn: g.allIn,
+        nextAllIn: g.nextAllIn,
+        forced: g.forced,
+
         events: g.events,
         step: g.step,
         seat: i,
@@ -48,14 +68,16 @@ export function view(g, i) {
       gold,
       cd,
       initial,
-      ...(rival.frozen ? { frozen: rival.frozen } : {}),
+      ...(held(rival).length ? { held: held(rival) } : {}),
       ...(publicRoll
         ? {
             dice: rival.dice,
             rolls: rival.rolls,
             total: rival.total,
             bonus: rival.bonus,
-            freeze: rival.freeze,
+            freezes: freezes(rival),
+            removed: rival.removed,
+            reinforcementFee: rival.reinforcementFee,
             divine: rival.divine,
           }
         : {}),
@@ -66,17 +88,23 @@ export function view(g, i) {
 export function minimum(r, p, a) {
   return Math.max(0, price(r, a) - p.credit);
 }
-export function validateAction({ r, phase }, p, { add, pay }) {
+export function validateAction({ r, phase, allIn }, p, { add, pay }) {
   check(
-    Array.isArray(add) && (phase === "raise" || add.length || p.frozen),
+    Array.isArray(add) && (phase === "raise" || add.length || p.dice.length),
     "Select at least one die.",
   );
   check(add.length + p.dice.length <= r.max, "Too many dice.");
   check(
     add.every((d) => dice.includes(d) && !p.cd[d]) &&
-      new Set([...p.dice, ...add]).size === p.dice.length + add.length,
+      new Set(add).size === add.length &&
+      add.every((d) => !p.dice.includes(d)),
     "Die unavailable or already committed.",
   );
+  if (allIn && phase === "raise")
+    check(
+      !canAdd(r, p, add),
+      "All In · Add another affordable die before confirming.",
+    );
   const min = minimum(r, p, add);
   const max = phase === "summon" && r.extra ? p.gold : min;
   check(
@@ -97,7 +125,7 @@ export function commit(g, phase, actions, rng = Math.random) {
     const { add, pay } = actions[i];
     p.dice.push(...add);
     p.credit += pay - price(r, add);
-    p[phase === "raise" ? "raise" : "initial"] = pay;
+    p[phase === "raise" ? "raise" : "initial"] += pay;
     p.gold -= pay;
     g.pot += pay;
   });
@@ -117,7 +145,7 @@ export function rollHands(g, rng) {
   const roll = (d) => 1 + Math.floor(rng() * d);
   for (const p of g.players) {
     p.rolls = p.dice.map((d, j) => {
-      if (!j && p.frozen) return p.frozen.value;
+      if (held(p)[j]) return held(p)[j].value;
       const first = roll(d);
       if (p.fortune !== j) return first;
       p.favorRolls = [first, roll(d)];
@@ -126,9 +154,9 @@ export function rollHands(g, rng) {
   }
   g.players.forEach((p, i) => {
     if (g.players[1 - i].sabotage) {
-      const eligible = p.rolls.slice(p.frozen ? 1 : 0);
+      const eligible = p.rolls.slice(held(p).length);
       if (eligible.length) {
-        const j = eligible.indexOf(Math.max(...eligible)) + (p.frozen ? 1 : 0);
+        const j = eligible.indexOf(Math.max(...eligible)) + held(p).length;
         p.sabotaged = { index: j, old: p.rolls[j] };
         p.rolls[j] = roll(p.dice[j]);
       }
@@ -138,6 +166,37 @@ export function rollHands(g, rng) {
   g.phase = "post";
 }
 
+// After a last-die Banish, settle only the match. There is no roll,
+// ordinary pot award, refund, or cooldown tick.
+export function banishLoss(g, seat) {
+  g.phase = "over";
+  g.winner = 1 - seat;
+  g.players.forEach((p, i) =>
+    Object.assign(p, {
+      rolls: held(p).map((x) => x.value),
+      total: 0,
+      refund: 0,
+      refunds: p.dice.map(() => 0),
+      net: 0,
+      out: i === seat,
+      blocked: i === seat,
+    }),
+  );
+  return {
+    beforeSummon: true,
+    round: g.round,
+    gross: g.pot,
+    carry: g.pot,
+    award: 0,
+    events: g.events,
+    players: g.players,
+    winner: g.winner,
+    gameWinner: g.winner,
+    sudden: [],
+    tiebreak: [],
+    runoff: [],
+  };
+}
 export function settle(g, rng = Math.random) {
   check(g.phase === "post", "Roll before settling.");
   const { players, r, round } = g;
@@ -155,26 +214,31 @@ export function settle(g, rng = Math.random) {
   let reserve = 0;
   for (const p of players) {
     p.paid = p.dice.map((d, j) =>
-      p.bonus === j ? 0 : j === 0 && p.frozen ? p.frozen.paid : r.cost[d],
+      p.bonus === j
+        ? (p.reinforcementFee ?? 0)
+        : (held(p)[j]?.paid ?? r.cost[d]),
     );
     p.claims = p.dice.map((d, j) => {
-      if (j === p.freeze) {
+      if (removed(p, j)) return 0;
+      const divine = j === p.divine || !!held(p)[j]?.divine;
+      const bonus = j === p.bonus || !!held(p)[j]?.bonus;
+      if (freezes(p).includes(j)) {
         reserve += p.paid[j];
-        p.keep = {
+        (p.keep ??= []).push({
           die: d,
           value: p.rolls[j],
           paid: p.paid[j],
-          divine: j === p.divine,
-        };
+          divine,
+          bonus,
+        });
         return 0;
       }
+      if (divine) return p.paid[j];
       if (!p.paid[j]) return 0;
-      if (j === p.divine || (!j && p.frozen?.divine)) return p.paid[j];
-      return p.rolls[j] === d ? Math.floor(base[d] * r.mult) : 0;
+      return p.rolls[j] === d ? Math.floor((bonus ? 3 : base[d]) * r.mult) : 0;
     });
   }
-  // Full-cost refunds have priority over experimental critical multipliers.
-  const guaranteed = (p, j) => j === p.divine || (!j && p.frozen?.divine);
+  const guaranteed = (p, j) => j === p.divine || held(p)[j]?.divine;
   const fixed = sum(
     players.flatMap((p) => p.claims.filter((_, j) => guaranteed(p, j))),
   );
@@ -203,14 +267,19 @@ export function settle(g, rng = Math.random) {
   }
   for (const p of players) {
     p.net =
-      (p === players[winner] ? award : 0) + p.refund - p.initial - p.raise - (p.reinforcementFee ?? 0);
+      (p === players[winner] ? award : 0) +
+      p.refund -
+      p.initial -
+      p.raise -
+      (p.reinforcementFee ?? 0);
     for (const d of dice)
-      p.cd[d] =
-        p.keep?.die === d
-          ? 0
-          : p.dice.some((die, j) => die === d && j !== p.bonus)
-            ? r.delay[d]
-            : Math.max(0, (p.cd[d] || 0) - 1);
+      p.cd[d] = p.keep?.some((x) => x.die === d && !x.bonus)
+        ? 0
+        : p.dice.some(
+              (die, j) => die === d && j !== p.bonus && !held(p)[j]?.bonus,
+            )
+          ? r.delay[d]
+          : Math.max(0, (p.cd[d] || 0) - 1);
     const affordable = dice.filter((d) => nextCost(d) <= p.gold);
     p.out = !p.keep && !affordable.some((d) => !p.cd[d]);
     p.blocked = p.out && affordable.length > 0;
@@ -253,6 +322,9 @@ export function next(g) {
   if (g.cards) {
     g.stakes = !!g.nextStakes;
     g.nextStakes = false;
+    g.allIn = !!g.nextAllIn;
+    g.nextAllIn = false;
+    g.forced = [];
     g.r.cost = Object.fromEntries(
       dice.map((d) => [d, g.baseCost[d] * (g.stakes ? 2 : 1)]),
     );
@@ -262,7 +334,7 @@ export function next(g) {
     gold,
     cd: { ...cd },
     ...blank(),
-    ...(keep ? { frozen: keep, dice: [keep.die] } : {}),
+    ...(keep ? { held: keep, dice: keep.map((x) => x.die) } : {}),
   }));
   g.round++;
   g.phase = "summon";

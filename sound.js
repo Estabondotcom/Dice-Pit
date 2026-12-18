@@ -151,7 +151,7 @@ export function setSound(button, on) {
 }
 
 export function roundSounds(result, seat, winner, play = sound, alreadyRolled = false) {
-  if (!alreadyRolled) play("roll");
+  if (!alreadyRolled && !result.beforeSummon) play("roll");
   const critical = result.players.some((p) => p.refund);
   if (critical) play("crit", alreadyRolled ? 0 : 0.8);
   const cue =
