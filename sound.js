@@ -150,10 +150,10 @@ export function setSound(button, on) {
     '"/></svg>';
 }
 
-export function roundSounds(result, seat, winner, play = sound) {
-  play("roll");
+export function roundSounds(result, seat, winner, play = sound, alreadyRolled = false) {
+  if (!alreadyRolled) play("roll");
   const critical = result.players.some((p) => p.refund);
-  if (critical) play("crit", 0.8);
+  if (critical) play("crit", alreadyRolled ? 0 : 0.8);
   const cue =
     winner != null
       ? winner === seat
@@ -164,7 +164,7 @@ export function roundSounds(result, seat, winner, play = sound) {
         : result.winner === seat
           ? "round-won"
           : "round-lost";
-  play(cue, critical ? 1.42 : 1);
+  play(cue, (alreadyRolled ? 0 : 1) + (critical ? 0.42 : 0));
 }
 
 // A fresh view of a saved game or history is silent. A new reveal can
@@ -175,7 +175,7 @@ export function matchSounds(previous, current, op, play) {
   const { result, seat, phase, winner } = current;
   const rolled = result && result.round !== previous.result?.round;
   if (rolled) {
-    roundSounds(result, seat, winner, play);
+    roundSounds(result, seat, winner, play, previous.phase === "post" || previous.reaction?.stage === "post");
   } else if (phase === "over" && previous.phase !== "over" && winner != null) {
     play(winner === seat ? "match-won" : "match-lost");
   } else if (op === "play" && phase !== "over") {

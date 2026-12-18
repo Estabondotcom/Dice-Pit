@@ -13,6 +13,20 @@ Dice Pit opens in the multiplayer lobby after sign-in. Choose [Solo game](https:
 
 For local development run `python3 -m http.server 8000` in this folder and open http://localhost:8000/. Use HTTP because ES modules and the simulation worker require it. Use a current browser with structuredClone, native dialogs and module workers (Safari 15.4+ or equivalent). Run `npm test` with Node 22+ without installing packages.
 
+## Special abilities
+
+Every new match starts with a private choice of three distinct cards. Both sets become public when locked. Tap a card for its text and available targets. Each card can be spent once. New matches restore the entire selection. Earlier saved games finish under their original rules.
+
+- **Resurrection** clears a cooldown before confirming a summon or raise. The die still costs gold.
+- **Fortune’s Favor** keeps the better of two rolls on a locked die. **Sabotage** then rerolls the highest eligible opposing roll, taking the first in hand order on ties. The new roll stands.
+- **Freeze** keeps a rival die in a normal slot next round at the same value, immune to rerolls. Its full paid cost stays in the pot and its refund waits until the next payout. That die can satisfy the initial summon by itself. Its cooldown starts after its second round.
+- **Reinforcements** adds a free bonus D6 outside the slot limit. It can coexist with a normal D6 and has no separate cooldown or critical payment.
+- **High Stakes** doubles paid summons next round only. It cannot stack. Freeze and High Stakes require another scheduled round.
+- **Divine Intervention** refunds the targeted die’s full price, including any doubling. Critical refunds use the normal base cost. A die receives at most one refund. Guaranteed refunds and frozen reserves take priority over experimental critical multipliers.
+- **Nullify** pauses an opposing activation. Cancel the card or let it resolve. A second Nullify can counter the first, restoring the original effect. All played cards are spent.
+
+Pre-roll decisions follow the raise. Post-roll decisions happen before payouts. The opening seat alternates each round. Players take turns until both have passed or run out of eligible cards. Passing closes that window for you, but you may still respond with Nullify. Simulations let you toggle abilities to compare against the original benchmarks.
+
 ## Play
 
 Start with 50 gold per player. Tap one to three different dice and confirm. Costs for D4, D6, D8, D10, D12 and D20 are 2, 3, 4, 5, 6 and 10. Bluff with extra gold only during Initial Summon. Both bets stay secret until Raise, and dice stay hidden until Fight. During Raise, add dice or pass. Credit is applied first and only the exact difference is charged. A full hand automatically passes. A D4 backed by 12 gold leaves 10 credit for a D20. Locked dice stay in play. Unused credit stays in the pot.

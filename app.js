@@ -9,8 +9,9 @@ import {
   original,
   strategies,
 } from "./config.js";
-import { game, commit, view, next, minimum } from "./engine.js";
-import { choose, observe } from "./ai.js";
+import { view, minimum } from "./engine.js";
+import { companion, move, powers } from "./abilities.js";
+import { draftHTML, belt, special, windowHTML, cardClick, notes, details, afterRoll, flash, status as cardStatus } from "./cards.js";
 import { die, coin, portrait, pile, netBadge } from "./art.js";
 const $ = (id) => document.getElementById(id);
 const html = (id, s) => ($(id).innerHTML = s);
@@ -55,32 +56,42 @@ if (!prefs.limitMigrated) {
   save("prefs", prefs);
 }
 let stats = read("stats", {});
-let g, history, model, selected, plan;
+let g, history, board, selected, chosen, busy=false;
 const active = () => ["summon", "raise"].includes(g.phase);
 const me = () => g.players[0];
 const min = () => minimum(g.r, me(), selected);
 const last = () => history.at(-1);
+const stage=document.createElement("article");
+$("phase").after(stage);
+const table=$("human").closest("article");
 function reset() {
-  g = game(prefs.r);
-  history = [];
-  model = {};
+  board=companion({style:prefs.ai,mistake:0},prefs.r);
+  g=board.g;
+  history=[];
+  chosen=[];
   prepare();
 }
-const full = () => g.phase === "raise" && me().dice.length === g.r.max;
-async function prepare() {
-  selected = [];
-  $("pay").value = 0;
-  if (active()) plan = choose(prefs.ai, view(g, 1), model);
-  render();
-  const current = g;
-  if (g.round === 1 && g.phase === "summon") await matchup(prefs.ai, "You", prefs);
-  if (active()) await phaseBanner(g.phase, g.round, prefs);
-  if (current === g && full()) {
-    if (!prefs.fast) await new Promise(resolve => setTimeout(resolve, 900 / prefs.speed));
-    if (current === g && full()) advance();
+function prepare(preserve=false) {
+  if(!preserve){selected=[];$("pay").value=0;}
+  stage.hidden=!special(g.phase);
+  table.hidden=!stage.hidden;
+  if(!stage.hidden){
+    table.querySelector("#arena")?.setAttribute("id","table-arena");
+    $("phase").textContent=g.phase==="draft"?"Prepare for battle":"Round "+g.round+" · "+({pre:"Pre-roll",post:"Post-roll",react:"Reaction"})[g.phase];
+    stage.innerHTML=g.phase==="draft"?draftHTML(chosen,false):windowHTML(view(g,0),prefs.ai);
+    $("last").innerHTML="";
+  }else{
+    stage.innerHTML="";
+    table.querySelector("#table-arena")?.setAttribute("id","arena");
+    render();
   }
 }
+document.querySelector("main").addEventListener("click",e=>{
+  if(!busy && e.target.closest("[data-spell],[data-pick],[data-pass],[data-lock]"))
+    cardClick(e,view(g,0),chosen,advance);
+});
 function select(d) {
+  if(busy || !active())return;
   const old = min(),
     p = me();
   if (selected.includes(d)) selected = selected.filter((x) => x !== d);
@@ -108,7 +119,7 @@ function update() {
   html(
     "info",
     "<div>Dice cost <b>" +
-      price(g.r, [...p.dice, ...selected]) +
+      price(g.r, [...p.dice.slice(p.frozen?1:0), ...selected]) +
       "</b></div><div>Credit <b>" +
       Math.max(0, (pay || 0) + p.credit - price(g.r, selected)) +
       "</b></div>",
@@ -121,7 +132,7 @@ function update() {
   $("pay").readOnly = raising || !g.r.extra;
   hint(
     g.phase === "raise"
-      ? full() ? "All dice committed. Waiting for your opponent…" : "Credit is used first. Pay only the difference or confirm without adding dice."
+      ? "Credit is used first. Pay only the difference or confirm without adding dice."
       : g.r.extra
         ? "Commit extra gold to bluff or spend it as credit during the raise."
         : "Commit the exact cost of your dice.",
@@ -144,34 +155,55 @@ for (const [id, n] of [
 $("action").onclick = (e) => {
   if (e.detail <= 1 && !document.querySelector(".phase-veil")) advance();
 };
-async function advance() {
+async function advance(input) {
+  if(busy)return;
+  busy=true;
   try {
-    if (g.phase === "over") return reset();
-    if (g.phase === "result") next(g);
-    else {
-      const h = commit(g, g.phase, [
-        { add: selected, pay: $("pay").valueAsNumber },
-        plan,
-      ]);
-      if (h) {
-        history.push(h);
-        observe(model, h.players[0], g.r);
-
-        if (g.winner !== null) {
-          const s = (stats[prefs.ai] ??= { games: 0, wins: 0, rounds: 0 });
-          s.games++;
-          s.wins += Number(g.winner === 0);
-          s.rounds += g.round;
-          save("stats", stats);
-        }
-        await phaseBanner("fight", g.round, prefs);
-        roundSounds(h, 0, g.winner);
-      } else sound("pick");
+    if(g.phase==="over")return reset();
+    if(g.phase==="result"){
+      g=board.g;prepare();
+      if(active())await phaseBanner(g.phase,g.round,prefs);
+      return;
     }
-    prepare();
-  } catch (e) {
-    hint(e.message);
-  }
+    const prev=view(g,0), previous=board.result;
+    const stageName=prev.reaction?.stage || prev.phase;
+    move(board,0,{phase:g.phase,round:g.round,step:g.step,...(input||{add:selected,pay:$("pay").valueAsNumber})});
+    const h=previous!==board.result?board.result:null;
+    const now=view(g,0);
+    const rolled=!!h || afterRoll(now);
+    const newEvents=(h?.events||g.events).slice(prev.events.length);
+    if(!prefs.fast)flash(newEvents);
+    if(prev.phase==="draft")await matchup(prefs.ai,"You",prefs);
+    if(prev.phase==="summon" && !input && g.phase!=="raise" && now.reaction?.stage!=="raise"){
+      const paid=h?.players || g.players;
+      $("phase").textContent="Round "+prev.round+" · Raise";
+      $("arena").textContent="Initial bets · "+paid[1].initial+" vs "+paid[0].initial+" gold";
+      await phaseBanner("raise",prev.round,prefs);
+      if(!prefs.fast){
+        $("action").textContent="Committed";
+        $("action").classList.add("committed");
+        $("action").disabled=true;
+        hint("All dice committed.");
+        await new Promise(resolve=>setTimeout(resolve,900/prefs.speed));
+      }
+    }
+    if(rolled && !afterRoll(prev)){
+      await phaseBanner("fight",prev.round,prefs);
+      if(!h)sound("roll");
+    }
+    if(h){
+      history.push(h);
+      if(h.gameWinner!==null){
+        const s=(stats[prefs.ai]??={games:0,wins:0,rounds:0});
+        s.games++;s.wins+=Number(h.gameWinner===0);s.rounds+=h.round;save("stats",stats);
+      }
+      roundSounds(h,0,h.gameWinner,sound,afterRoll(prev));
+      g={...g,round:h.round,players:h.players,phase:h.gameWinner===null?"result":"over",events:h.events};
+    }
+    prepare(!!input && stageName===(now.reaction?.stage||now.phase) && !h);
+    if(active() && g.phase!==stageName)await phaseBanner(g.phase,g.round,prefs);
+  }catch(e){hint(e.message);if(!stage.hidden)alert(e.message);}
+  finally{busy=false;}
 }
 function side(p, i) {
   const label = i ? prefs.ai : "You";
@@ -261,8 +293,9 @@ function render() {
       }[g.phase] +
       (experimental() ? " · Experimental" : ""),
   );
-  html("opponent", side(g.players[1], 1));
-  html("human", side(me(), 0));
+  const snapshot=view(g,0);
+  html("opponent", side(g.players[1], 1)+belt(snapshot,true));
+  html("human", belt(snapshot)+side(me(), 0));
   $("human")
     .querySelectorAll("[data-d]")
     .forEach((b) => (b.onclick = () => select(+b.dataset.d)));
@@ -270,12 +303,12 @@ function render() {
     "arena",
     playing
       ? '<div class="pot">' +
-          pile +
+          cardStatus(snapshot) + pile +
           "<div><small>Shared pot</small>" +
           g.pot +
           ' <i>gold</i></div></div><div class="prompt">' +
           (g.phase === "summon"
-            ? "Select " +
+            ? me().frozen ? "Frozen die ready · Add dice or hold" : "Select " +
               (g.r.max === 1 ? "one die" : "1–" + g.r.max + " dice") +
               " to summon"
             : "Raise or hold") +
@@ -303,22 +336,22 @@ function render() {
                 "<strong>= " +
                 p.total +
                 "</strong></div>" +
-                netBadge(p.net)
+                details(p)+netBadge(p.net)
               );
             })
             .join("") +
           "</div><div>" +
           (h.winner === null ? "Round tied" : "Round won by " + who(h.winner)) +
-          duels(h) +
+          duels(h) + notes(h.events,0) +
           "</div>",
   );
-  $("payment").hidden = !playing || full();
+  $("payment").hidden = !playing;
   $("info").hidden = !playing;
-  $("action").disabled = full();
-  $("action").classList.toggle("committed", full());
+  $("action").disabled = false;
+  $("action").classList.remove("committed");
   $("action").textContent = {
     summon: "Summon dice",
-    raise: full() ? "Committed" : "Confirm raise",
+    raise: "Confirm raise",
     result: "Next Round",
     over: "New game",
   }[g.phase];
@@ -452,7 +485,7 @@ function record(h) {
                 (p.rolls[j] === d ? " ★ +" + p.refunds[j] : ""),
             )
             .join(" · ") +
-          "<br>Initial " +
+          details(p)+"<br>Initial " +
           p.initial +
           " · Raise " +
           p.raise +
@@ -473,7 +506,7 @@ function record(h) {
           "</p>",
       )
       .join("") +
-    (h.gameWinner === null ? "<p>Carryover " : "<p>Remaining pot ") +
+    notes(h.events,0)+(h.gameWinner === null ? "<p>Carryover " : "<p>Remaining pot ") +
     h.carry +
     (h.atLimit ? " · Round limit" : "") +
     (h.gameWinner !== null ? " · Game won by " + who(h.gameWinner) : "") +
@@ -492,6 +525,9 @@ function cooldownTable(rules) {
 }
 const rulesText = `<h2>Official rules · 1.1</h2>
 <p>Each side starts with ${defaults.start} fictional gold. Win by leaving your rival unable to afford any available die next round.</p>
+<h3>Special abilities</h3><p>Choose three distinct cards. Each can be used once per match. Clear cooldowns while selecting dice. Once dice are locked, resolve pre-roll cards, then roll and use post-roll cards before payout. Priority alternates, starting with the first seat in odd rounds. Passing ends your actions for that window. You may still react with Nullify, even against another Nullify.</p>
+${Object.values(powers).map(([name,phase,desc])=>`<p><b>${name} · ${phase}</b> ${desc}</p>`).join("")}
+<p>Frozen dice count toward the minimum and maximum. Full paid cost stays in the pot until next round. Critical and Divine refunds on the same die pay once. Critical refunds use the base cost. Double prices do not stack.</p>
 <h3>1 · Summon in secret</h3><p>Pick one to three different dice. Each costs half its sides. Tap again to deselect before confirming. Only the initial summon allows extra gold for bluffing. Your opponent’s payment stays hidden until Raise begins. The dice and their count stay secret until Fight.</p>
 <h3>2 · Raise once</h3><p>Add dice up to three total or pass. Credit is spent first and you pay exactly the remaining cost. No extra gold or bluffing is allowed during Raise. A full hand automatically passes. For example, commit 12 for a D4 and add a D20 for zero. Unused credit stays in the pot.</p>
 <h3>3 · Reveal</h3><p>Maximum rolls refund the die cost from the pot first. Highest sum takes the rest. Ties carry the remainder forward.</p>
@@ -501,7 +537,7 @@ ${cooldownTable(defaults)}
 <p>For example, summon a D20 in round 1 and it sits out rounds 2, 3 and 4. It returns in round 5.</p>
 <p>Both racks show how many rounds are left. At reveal, the count starts with the next round. Wins, losses, ties and critical refunds all follow the same schedule. Unused dice never start a new cooldown.</p>
 <h3>5 · Elimination</h3>
-<p>After payouts, you lose if you cannot afford any die available next round. The D4 is always ready next round, so 2 gold keeps you in the game. If neither side can play, free D20 rolls decide the game, repeating ties without refunds.</p>
+<p>After payouts, you lose if you cannot afford any die available next round. Normally 2 gold covers a D4. Under High Stakes it costs 4. A frozen die counts as a free summon. If neither side can play, free D20 rolls decide the game, repeating ties without refunds.</p>
 <h3>6 · Round limit</h3>
 <p>Games last up to ${defaults.roundLimit} rounds by default. If both sides survive the final payout, the player with more gold wins. Gold left in a tied pot counts for neither side. Equal balances trigger free D20 rolls until one player rolls higher, with no refunds. Change the limit in Settings or enter 0 to play until elimination.</p>`;
 function show(page, r = prefs.r) {
@@ -630,6 +666,7 @@ function simulationForm(r) {
     '<p><a href="./balance.csv" download>Download comparison of both presets (CSV)</a></p>' +
     selectAI("one", "Player 1", "Tactical") +
     selectAI("two", "Player 2", "Aggressive") +
+    field("abilities", "Use special abilities", true) +
     field("count", "Games · 100 / 1,000 / 10,000", 100, 1, 10000) +
     field("limit", "Simulation cutoff", 500, 1, 10000) +
     "<p>Games still running at the simulation cutoff count as unfinished.</p>" +
@@ -673,6 +710,7 @@ function runSim(f, r) {
   worker.postMessage({
     r,
     count,
+    abilities:f.abilities.checked,
     limit: +f.limit.value,
     ais: [f.one.value, f.two.value],
   });
@@ -694,6 +732,6 @@ effects();
 reset();
 
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden && !document.querySelector("dialog[open], .phase-veil"))
+  if (!special(g.phase) && !document.hidden && !document.querySelector("dialog[open], .phase-veil"))
     phaseBanner(active() ? g.phase : "result", g.round, prefs);
 });

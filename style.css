@@ -859,3 +859,201 @@ input[readonly] {
   22%, 80% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
   96%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(.4); }
 }
+
+/* Ability cards */
+.draft,
+.ability-window {
+  text-align: center;
+  padding: 12px 2%;
+}
+.deck,
+.belt,
+.spell {
+  display: grid;
+  gap: 8px;
+}
+.deck {
+  grid-template-columns: repeat(4, 1fr);
+}
+.belt {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-column: 1/-1;
+  margin: 8px auto;
+  width: 100%;
+  max-width: 540px;
+}
+#online .spell,
+.spell {
+  position: relative;
+  margin: 0;
+  padding: 14px 8px;
+  align-content: start;
+  justify-items: center;
+  color: var(--ink);
+  border: 3px double currentColor;
+  border-radius: 10px;
+  background: radial-gradient(
+    ellipse at top,
+    color-mix(in srgb, var(--ink) 24%, #140f11),
+    #120f0e 80%
+  );
+  box-shadow: inset 0 0 12px #000;
+  min-width: 0;
+}
+.spell::before,
+.spell::after {
+  content: "✦";
+  position: absolute;
+  top: 3px;
+  left: 5px;
+  font-size: 12px;
+}
+.spell::after {
+  left: auto;
+  right: 5px;
+}
+.spell svg,
+.spell-flash svg {
+  width: 58px;
+  filter: drop-shadow(0 0 6px currentColor);
+}
+.spell b,
+.spell-flash b {
+  color: inherit;
+}
+.spell span {
+  font: 13px/1.35 system-ui;
+  color: #ebdec7;
+}
+.spell small {
+  font-size: 11px;
+  color: var(--gold);
+  letter-spacing: 1px;
+}
+.spell[aria-pressed="true"],
+.spell[data-state="Ready"] {
+  box-shadow:
+    0 0 9px currentColor,
+    inset 0 0 12px #fff2;
+}
+.spell[aria-pressed="true"]::before {
+  content: "✓";
+  font-size: 18px;
+}
+.spell[data-state="Held"] {
+  opacity: 0.69;
+}
+.spell[data-state="Spent"] {
+  filter: grayscale(1);
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+#online .belt .spell,
+.belt .spell {
+  padding: 5px 2px;
+  gap: 3px;
+  font-size: 13px;
+  align-content: center;
+}
+.belt svg {
+  width: 24px;
+}
+.belt .spell::before {
+  display: none;
+}
+.belt .spell::after {
+  content: attr(data-state);
+  position: static;
+  font: 10px system-ui;
+  text-transform: uppercase;
+}
+.seal {
+  position: sticky;
+  bottom: 0;
+  background: #130e0cf5;
+  padding: 10px;
+  z-index: 2;
+}
+.seal button:disabled {
+  opacity: 0.55;
+}
+.spell-detail {
+  max-width: min(320px, 94vw);
+  text-align: center;
+}
+.ability-window #arena {
+  display: block;
+  padding: 12px;
+  min-height: 0;
+}
+.spell-log {
+  font: 13px/1.5 system-ui;
+  color: var(--gold);
+  margin: 6px auto;
+}
+.spell-flash {
+  position: fixed;
+  z-index: 120;
+  left: 50%;
+  top: 45%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  justify-items: center;
+  background: #100d0aed;
+  color: var(--ink);
+  padding: 16px 30px;
+  border: 3px double;
+  border-radius: 12px;
+  box-shadow: 0 0 40px currentColor;
+  pointer-events: none;
+}
+@keyframes invoke {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -15%) scale(0.6);
+  }
+  30%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -80%) scale(1.1);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .spell-flash {
+    animation: invoke 1.2s both;
+  }
+}
+@media (max-width: 680px) {
+  .deck {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .deck svg {
+    width: 40px;
+  }
+  .deck .spell {
+    padding: 10px 5px;
+    gap: 5px;
+  }
+  .deck .spell span {
+    font-size: 12px;
+  }
+  #online .belt .spell,
+  .belt .spell {
+    font-size: 12px;
+  }
+  .belt {
+    gap: 4px;
+  }
+}
+.unrolled {
+  width: clamp(32px, 12vw, 62px);
+}
+.ability-window .rolls > div {
+  flex-wrap: wrap;
+}
+.ability-window strong {
+  overflow-wrap: anywhere;
+}

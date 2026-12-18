@@ -1,4 +1,5 @@
-import { computerGame, fresh, play, visible } from "./match.js";
+import { computerGame, play, visible } from "./match.js";
+import { draft } from "../../../abilities.js";
 const url = Deno.env.get("SUPABASE_URL")!;
 const admin = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const anon = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -98,7 +99,7 @@ Deno.serve(async (req) => {
     if (op === "computer") {
       return respond(
         visible(
-          await rpc("lobby", { actor, op, payload: computerGame(random) }),
+          await rpc("lobby", { actor, op, payload: computerGame(random, true) }),
         ),
       );
     }
@@ -155,7 +156,7 @@ Deno.serve(async (req) => {
           op,
           arg: handle || "",
           table_id: room || null,
-          payload: op === "accept" ? fresh() : null,
+          payload: op === "accept" ? draft() : null,
         }),
       ),
     );

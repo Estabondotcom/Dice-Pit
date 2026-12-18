@@ -1,3 +1,9 @@
+import {draftHTML,belt,special,windowHTML,cardClick,notes,details,afterRoll,flash,status as cardStatus,closeCard} from "./cards.js";
+const picks=new Map();
+function chosen(s){
+  if(!picks.has(s.room))picks.set(s.room,[]);
+  return s.chosen||picks.get(s.room);
+}
 import { matchup, phaseBanner } from "./phase.js";
 import { sound, setSound, unlockAudio, matchSounds } from "./sound.js";
 import { dieStatus, refreshRack } from "./rack.js";
@@ -252,7 +258,7 @@ function rolledHand(p, name) {
   const hand = p.dice
     .map((d, j) => rolledDie(d, p.rolls[j], p.refunds[j]))
     .join("");
-  return `<div class="rolls"><div><span>${name}</span>${hand}<strong>= ${p.total}</strong></div></div>`;
+  return `<div class="rolls"><div><span>${name}</span>${hand}<strong>= ${p.total}</strong></div></div>${details(p)}`;
 }
 function playoffs(h, label) {
   return [...h.tiebreak, ...h.sudden]
@@ -275,7 +281,7 @@ function replay(s) {
           h,
         ) => `<details><summary>Round ${h.round} · ${h.winner === null ? "Tie" : "Won by " + name(h.winner)}</summary>
  ${h.players.map((p, i) => `${rolledHand(p, name(i))}<p>Initial ${p.initial} · Raise ${p.raise} · Refund ${p.refund}<br>${netBadge(p.net)} · Balance ${p.gold}</p>`).join("")}
- ${playoffs(h, name)}<p>Pot ${h.gross} · Awarded ${h.award} · Remaining ${h.carry}</p></details>`,
+ ${playoffs(h, name)}${notes(h.events,s.seat)}<p>Pot ${h.gross} · Awarded ${h.award} · Remaining ${h.carry}</p></details>`,
       )
       .join("") || "<p>No completed rounds yet.</p>")
   );
@@ -301,7 +307,7 @@ function rack(p, other, state) {
 const reviewed = new Map();
 const reviewKey = s => s.room + "/" + s.seat;
 function screen(s) {
-  const review = s.phase === "summon" && !s.waiting && s.result &&
+  const review = (s.phase === "summon" || s.reaction?.stage === "summon") && !s.waiting && s.result &&
     reviewed.get(reviewKey(s)) !== s.result.round;
   return {
     phase: review || s.phase === "over" ? "result" : s.phase,
@@ -324,21 +330,28 @@ async function introduce(s) {
 
 function announce(s) {
   const current = screen(s);
-  return phaseBanner(current.phase, current.round);
+  if (!special(current.phase)) return phaseBanner(current.phase, current.round);
 }
 function renderMatch(s) {
   const { seat, self, other, opponent, phase, result, waiting } = s;
   const ended = phase === "over",
     current = screen(s),
-    reviewing = phase === "summon" && current.phase === "result",
+    reviewing = (phase === "summon" || phase === "react") && current.phase === "result",
     playing = current.phase !== "result";
+  if(special(phase) && !reviewing){
+    $("phase").textContent=phase==="draft"?"Prepare for battle":"Round "+s.round+" · "+({pre:"Pre-roll",post:"Post-roll",react:"Reaction"})[phase];
+    page.innerHTML='<div class="match-nav">'+button("leave","My games")+button("lobby","Lobby")+button("history","Round history")+'</div>'+
+      (phase==="draft"?draftHTML(chosen(s),waiting):windowHTML(s,opponent))+
+      '<p>Deadline · '+dateLabel(s.deadline)+'</p>'+button("resign","Surrender");
+    return;
+  }
   const title = { summon: "Initial summon", raise: "Raise", result: "Results" };
   $("phase").textContent = "Round " + current.round + " / " + s.r.roundLimit +
     " · " + (ended ? "Game over" : title[current.phase]);
   const player = (p, label, i) =>
     `<strong>${portrait(i, i ? s.opponentAvatar : s.avatar)}${label} · ${coin}${p.gold}</strong>${playing ? (i && phase === "summon" ? " · Bet hidden" : " · Paid " + (p.initial + (p.raise || 0))) : ""}`;
   const label = (i) => (i === seat ? "You" : opponent);
-  let center = "Pot · " + s.pot + " gold",
+  let center = "Pot · " + s.pot + " gold" + cardStatus(s),
     controls = "";
   if (result && (ended || reviewing || phase === "result")) {
     center =
@@ -354,7 +367,7 @@ function renderMatch(s) {
       (result.winner === null
         ? "Round tied"
         : "Round won by " + label(result.winner));
-    center += playoffs(result, label);
+    center += playoffs(result, label)+notes(result.events,seat);
   }
   if (ended)
     controls =
@@ -400,12 +413,12 @@ function renderMatch(s) {
     "</div>" +
     player(other, opponent, 1) +
     botLabel(s.bot) +
-    (playing ? rack(other, true, s) : "") +
+    belt(s,true) + (playing ? rack(other, true, s) : "") +
     '<div id="arena">' +
     center +
     "</div>" +
     player(self, s.me, 0) +
-    (playing ? rack(self, false, s) : "") +
+    belt(reviewing?{...s,waiting:true}:s) + (playing ? rack(self, false, s) : "") +
     controls +
     (ended ? deltaLabel(s.delta) + recordLine(s.record) + button("lobby", "Return to lobby", true) : "") +
     (!ended
@@ -427,7 +440,7 @@ function renderMatch(s) {
   if ($("amount")) {
     refreshRack($("my-rack"), s.r, self, selected);
     const update = () => {
-      $("dice-cost").textContent = price(s.r, [...self.dice, ...selected]);
+      $("dice-cost").textContent = price(s.r, [...self.dice.slice(self.frozen?1:0), ...selected]);
       pay = $("amount").valueAsNumber;
       $("credit").textContent = Math.max(
         0,
@@ -447,7 +460,7 @@ async function showCommittedRaise(before, result) {
   const paid = (p, initial) => ({ ...p, gold: p.gold - initial, initial });
   renderMatch({
     ...before, phase: "raise", waiting: true, receipt: null,
-    self: { ...paid(before.self, mine.initial), dice: mine.dice },
+    self: { ...paid(before.self, mine.initial), dice: mine.dice.filter((_,j)=>j!==mine.bonus) },
     other: paid(before.other, rival.initial),
     pot: before.pot + mine.initial + rival.initial,
   });
@@ -471,6 +484,7 @@ async function sync(op = "poll", fields = {}, returning = false) {
     return sync("play", { room: s.room, phase: "raise", round: s.round, add: [], pay: 0 });
   }
   if (op === "history" && s.history) {
+    closeCard();
     mode = "history";
     page.innerHTML = replay(s);
     return;
@@ -482,12 +496,13 @@ async function sync(op = "poll", fields = {}, returning = false) {
     if (returning && s.phase) await announce(s);
     return;
   }
+  closeCard();
   const sameStage =
     state?.room &&
     state.room === s.room &&
     state.round === s.round &&
-    state.phase === s.phase &&
-    state.waiting === s.waiting;
+    ((state.phase === s.phase && state.waiting === s.waiting) ||
+      ((state.phase==="react" || s.phase==="react") && (state.reaction?.stage||state.phase)===(s.reaction?.stage||s.phase)));
   const past = $("past")?.open;
   const leaders = $("leaders")?.open;
   const search = $("find")?.elements.handle.value;
@@ -495,10 +510,20 @@ async function sync(op = "poll", fields = {}, returning = false) {
   const sameRoom = s.room && state?.room === s.room && state.phase;
   const rolled = sameRoom && s.result && s.result.round !== state.result?.round;
   const changed = s.phase && (!sameRoom || s.phase !== state.phase || s.round !== state.round);
+  const revealed = sameRoom && s.phase !== "over" && afterRoll(s) && !afterRoll(state);
+  const entering = !sameRoom || state.phase==="draft";
+  if(sameRoom && s.cards){
+    const events=rolled?s.result.events:s.events;
+    if(events?.length>state.events?.length) flash(events);
+  }
   if (rolled && state.phase === "summon" && s.result.round === state.round) {
     await showCommittedRaise(state, s.result);
   }
-  if (rolled) await phaseBanner("fight", s.result.round);
+  if (sameRoom && state.phase==="summon" && (s.phase==="pre" || revealed || s.reaction?.stage==="pre")) {
+    await showCommittedRaise(state,{round:s.round,players:s.seat?[s.other,s.self]:[s.self,s.other]});
+  }
+  if (revealed || (rolled && !afterRoll(state))) await phaseBanner("fight", rolled?s.result.round:s.round);
+  if (revealed) sound("roll");
   if (!document.hidden) matchSounds(state, s, op, sound);
   state = s;
   if (!sameStage) {
@@ -511,7 +536,7 @@ async function sync(op = "poll", fields = {}, returning = false) {
   if (s.phase) {
     renderMatch(s);
     if (focused && sameStage) $("amount")?.focus();
-    if (!sameRoom) await introduce(s);
+    if (entering) await introduce(s);
     if (!rolled && (changed || returning)) await announce(s);
   } else {
     page.innerHTML = lobby(s);
@@ -543,6 +568,13 @@ page.onsubmit = (e) => {
   run(() => submit(e.target));
 };
 page.onclick = (e) => {
+  if(!busy && state?.phase && e.target.closest("[data-spell],[data-pick],[data-lock],[data-pass]")){
+    const snapshot=state;
+    cardClick(e,screen(snapshot).phase==="result"?{...snapshot,waiting:true}:snapshot,chosen(snapshot),input=>run(()=>sync("play",{
+      ...input,step:snapshot.step,round:snapshot.round,phase:snapshot.phase
+    })));
+    return;
+  }
   const b = e.target.closest(
     'button[type="button"],button[data-d],button[data-op]',
   );

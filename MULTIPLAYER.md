@@ -16,6 +16,10 @@ Use the existing Dice-pit project (`rsbevtsqvvyukcbkhejz`). The browser uses the
 
 Open **Summoner** for your Elo, rank, lifetime wins, losses, win/loss ratio and win percentage. Review up to ten completed online matches, newest first. Tap a cloak color to save it to your account. Other players see it in the directory, match introduction and game.
 
+## Ability matches
+
+New human and ranked computer matches start in card selection. The Edge Function validates each move and stores the pending turn, private targets, cards, and rolls with the board. No database migration is required. Existing matches without a deck use the earlier rules until completion. Deploy the shared abilities.js module alongside the engine, AI and configuration. A pending reaction uses the normal seven-day decision deadline.
+
 ## My games
 
 New ranked matches against humans and computers have a 50-round limit. Matches already in progress keep their original limit.

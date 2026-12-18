@@ -83,12 +83,20 @@ const browser = await chromium.launch({
   args: ["--no-sandbox"],
 });
 try {
+  async function draftCards(p, cards=["fortune","sabotage","resurrection"]){
+    await p.waitForSelector(".deck");
+    assert.equal(await p.locator("[data-pick]").count(),8);
+    assert.ok(await p.isDisabled("[data-lock]"));
+    for(const id of cards)await p.tap('[data-pick="'+id+'"]');
+    await p.tap("[data-lock]");
+  }
   const solo = await browser.newPage({
     hasTouch: true, isMobile: true, viewport: { width: 375, height: 812 },
   });
   await solo.route("http://localhost/**", route =>
     route.fulfill({ path: process.cwd() + new URL(route.request().url()).pathname }));
   await solo.goto("http://localhost/solo.html");
+  await draftCards(solo);
   await solo.waitForSelector(".versus");
   assert.deepEqual(await solo.locator(".combatant div").allTextContents(), ["Tactical", "You"]);
   await solo.waitForSelector('[data-phase="summon"]');
@@ -103,6 +111,7 @@ try {
   assert.equal(await solo.isEditable("#pay"), false);
   assert.equal(await solo.isVisible("#plus"), false);
   await solo.tap("#action");
+  await solo.tap("[data-pass]");
   await solo.waitForSelector('[data-phase="fight"]');
   assert.equal(await solo.locator("#arena .roll").count(), 0);
   await solo.waitForSelector("#arena .roll");
@@ -112,6 +121,7 @@ try {
   for (const d of [4, 6, 8]) await solo.tap(`#human [data-d="${d}"]`);
   await solo.tap("#action");
   await solo.waitForSelector("#action.committed:disabled");
+  await solo.tap("[data-pass]");
   await solo.waitForSelector('[data-phase="fight"]');
   await solo.waitForSelector("#arena .roll");
   const colors = await solo.evaluate(async () => {
@@ -215,9 +225,11 @@ try {
   await bob.waitForSelector("text=Invite sent");
   await bob.click("[data-op=leave]");
   await alice.click("[data-op=accept]");
+  await draftCards(alice,["fortune","nullify","resurrection"]);
+  await bob.click("[data-op=open]");
+  await draftCards(bob,["nullify","reinforce","divine"]);
   await alice.waitForSelector(".versus");
   assert.deepEqual(await alice.locator(".combatant div").allTextContents(), ["Bob", "Alice"]);
-  await bob.click("[data-op=open]");
   // Hold a stale snapshot until Alice submits her move by touch.
   let resume;
   const delayed = new Promise(resolve => { resume = resolve; });
@@ -254,6 +266,13 @@ try {
     assert.equal(await p.innerText("#dice-cost"), "2");
     await p.click("[data-op=play]");
   }
+  await alice.tap('[data-spell="fortune"][data-state="Ready"]');
+  await alice.tap("[data-target]");
+  await bob.tap('[data-spell="nullify"][data-state="Ready"]');
+  await bob.tap("[data-target]");
+  await alice.tap("[data-pass]");
+  await bob.waitForSelector("text=After the roll");
+  await bob.tap("[data-pass]");
   await alice.waitForSelector("text=Round 1 · Results");
   await bob.waitForSelector("text=Round 1 · Results");
   for (const p of [alice,bob]) {
@@ -297,6 +316,7 @@ try {
   await bob.waitForSelector('[data-phase="raise"]');
   await bob.waitForSelector(".committed:disabled");
   await bob.waitForSelector('[data-phase="fight"]');
+  await bob.tap("[data-pass]");
   await bob.waitForSelector("text=Round 2 · Results");
   bob.on("dialog", (d) => d.accept());
   await bob.click("[data-op=resign]");
@@ -308,6 +328,7 @@ try {
   await bob.tap("text=Return to lobby");
   await bob.waitForSelector("#find");
   await bob.click("[data-op=computer]");
+  await draftCards(bob);
   await bob.waitForSelector(".versus");
   assert.equal(await bob.locator(".combatant div").last().textContent(), "Bob");
   await bob.waitForSelector(".bot-label");
@@ -321,6 +342,7 @@ try {
   await bob.waitForSelector('[data-phase="raise"]');
   assert.equal(await bob.innerText(".bot-label"), identity);
   await bob.click("text=Confirm raise");
+  await bob.tap("[data-pass]");
   await bob.waitForSelector('[data-phase="fight"]');
   assert.equal(await bob.locator("#arena .roll").count(), 0);
   await bob.waitForSelector("text=Round 1 · Results");

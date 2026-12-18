@@ -79,6 +79,7 @@ function prediction({ other: o, r, phase }, m, adaptive) {
     total += w * power;
     square += w * (variance(a) + power ** 2);
   }
+  if (!mass) return {avg:o.frozen?.value || 1, lost:0,bet:0,refund:0,v:1};
   const avg = total / mass;
   return {
     avg,
@@ -116,7 +117,7 @@ export function choose(name, v, m = {}, rand = Math.random) {
   const options = [];
   for (const add of combos) {
     if (
-      (opening && !add.length) ||
+      (opening && !p.frozen && !add.length) ||
       add.length + p.dice.length > r.max ||
       add.some((d) => p.cd[d] || p.dice.includes(d))
     )
