@@ -1,6 +1,6 @@
-import { practiceBoard, coach } from "./tutorial.js?v=16";
+import { practiceBoard, coach } from "./tutorial.js?v=17";
 const training = new URLSearchParams(location.search).has("tutorial");
-import { cooldownTable, rulebook } from "./rules.js?v=16";
+import { cooldownTable, rulebook } from "./rules.js?v=17";
 import { matchup, phaseBanner } from "./phase.js";
 import { sound, setSound, roundSounds } from "./sound.js";
 import { dieStatus, refreshRack } from "./rack.js";
@@ -13,8 +13,8 @@ import {
   strategies,
 } from "./config.js";
 import { view, minimum, held, canAdd, removed } from "./engine.js";
-import { companion, move } from "./abilities.js?v=16";
-import { draftHTML, belt, special, windowHTML, cardClick, notes, details, afterRoll, flash, status as cardStatus } from "./cards.js?v=16";
+import { companion, move } from "./abilities.js?v=17";
+import { draftHTML, belt, special, windowHTML, cardClick, notes, details, afterRoll, flash, status as cardStatus } from "./cards.js?v=17";
 import { die, coin, portrait, pile, netBadge } from "./art.js";
 const $ = (id) => document.getElementById(id);
 const html = (id, s) => ($(id).innerHTML = s);
@@ -337,7 +337,7 @@ function render() {
             ? me().dice.length ? "Locked dice ready · Add dice or hold" : "Select " +
               (g.r.max === 1 ? "one die" : "1–" + g.r.max + " dice") +
               " to summon"
-            : "Raise or hold") +
+            : g.allIn ? "All In · Fill affordable slots" : "Raise or hold") +
           "</div>"
       : h.beforeSummon ? "Banish · "+who(1-h.gameWinner)+" cannot summon. "+notes(h.events,0)
       : '<div class="rolls">' +
@@ -462,7 +462,7 @@ function rulesForm(r) {
   return (
     field("start", "Starting gold", r.start) +
     limitField(r) +
-    '<label>Cooldowns<select id="preset"><option value="1.1">1.1 — Graduated</option><option value="1.0">1.0 — Original</option><option value="custom" disabled>Custom</option></select></label>' +
+    '<label>Die cooldowns<select id="preset"><option value="1.1">1.1 — Graduated</option><option value="1.0">1.0 — Original</option><option value="custom" disabled>Custom</option></select></label>' +
     "<details><summary>Experimental rules</summary>" +
     dice.map((d) => field("d" + d, "D" + d + " cost", r.cost[d])).join("") +
     field("max", "Dice limit", r.max, 1, 6) +
@@ -472,7 +472,7 @@ function rulesForm(r) {
     field("mult", "Refund multiplier", r.mult, 0, 100, 0.01) +
     field("extra", "Allow initial overpayment", r.extra) +
     field("carry", "Carry ties", r.carry) +
-    '<p>Fractional refunds round down. If claims exceed the pot, each gets a proportional share rounded down. With carry off, a free D20 playoff awards tied pots.</p></details><button type="button" id="restore">Restore default rules</button>'
+    '<p>Card cooldowns stay at 10 rounds. Frozen reserves and Divine refunds take priority. Critical refunds share the remaining pot proportionally if needed and round down. With carry off, a free D20 playoff awards the unreserved pot on a tie.</p></details><button type="button" id="restore">Restore default rules</button>'
   );
 }
 function getRules(f, base) {
@@ -670,7 +670,7 @@ function simulationForm(r) {
     field("abilities", "Use special abilities", true) +
     field("count", "Games · 100 / 1,000 / 10,000", 100, 1, 10000) +
     field("limit", "Simulation cutoff", 500, 1, 10000) +
-    "<p>Games still running at the simulation cutoff count as unfinished.</p>" +
+    "<p>At the match limit, most gold wins and a D20 breaks ties. The simulation cutoff counts games still running as unfinished.</p>" +
     rulesForm(r) +
     '<button type="submit">Run batch</button></form><div id="results"></div>'
   );

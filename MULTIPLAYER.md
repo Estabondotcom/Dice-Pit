@@ -1,4 +1,4 @@
-# Dice Pit online preview
+# Dice Pit multiplayer
 
 Open [the multiplayer lobby](https://estabondotcom.github.io/Dice-Pit/). The original online.html address remains available for bookmarks and password recovery. The database migration and Tavern function are deployed. Players register with a unique username and password. A recovery email is optional. Supabase password authentication requires an internal identifier, so players who skip recovery get a random address under the reserved .invalid domain. No mail can reach it. The database reserves the username during signup. Players without a recovery address cannot reset a forgotten password. The page checks the service before showing account fields.
 
@@ -9,8 +9,11 @@ Use the existing Dice-pit project (`rsbevtsqvvyukcbkhejz`). The browser uses the
 1. Apply [the Tavern migration](supabase/migrations/202612150001_tavern.sql), [username registration](supabase/migrations/202612150002_username_signup.sql), [asynchronous games](supabase/migrations/202612160003_async_games.sql), [player directory](supabase/migrations/202612160004_player_directory.sql), [ranked games](supabase/migrations/202612160005_ranked_computers.sql), [timeout decisions](supabase/migrations/202612160006_decisive_timeouts.sql) and [Summoner avatars](supabase/migrations/202612160007_summoner_avatars.sql) in order once through the project's SQL Editor or a Supabase migration. Check migration history first if GitHub integration has already applied it.
 2. Deploy the `tavern` Edge Function from this checkout. With the Supabase CLI signed in, run `supabase functions deploy tavern --project-ref rsbevtsqvvyukcbkhejz --no-verify-jwt`. The public health and password endpoints have no user JWT. The function authenticates every game request with Supabase Auth before deriving the player's ID. Supabase supplies SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY on the server. The client never needs these private credentials. Redeploy the function whenever abilities.js, engine.js, ai.js or config.js changes.
 3. In Authentication → URL Configuration add `https://estabondotcom.github.io/Dice-Pit/online.html` to allowed redirect URLs. Keep email confirmation off for immediate username registration. Recovery addresses are unverified, so only use your own address. Configure custom SMTP to deliver password resets outside the organization. Supabase's built-in sender is limited to authorized team addresses. Configure rate limits and monitor abuse before a public launch.
-4. Test with two accounts on separate devices or browser profiles. Register one with a recovery address and one without. Test signing out and back in by username. Test password recovery with the supplied address. Challenge the other player, accept, confirm both stages, compare results, reload mid-game and test surrender. Verify that neither player can read the other's pending selections.
-5. The solo page opens the preview in a separate tab so the current game stays open.
+4. Test with two accounts on separate devices or browser profiles. Register one with a recovery address and one without. Test signing out and back in by username. Test password recovery with the supplied address. Challenge the other player, accept, lock three cards each, confirm both summoning stages, test Nullify, compare payouts, reload during a cooldown and test surrender. Verify that neither player can read the other's pending selections.
+
+## Getting started
+
+New accounts can start or skip a three-round [guided tutorial](https://estabondotcom.github.io/Dice-Pit/solo.html?tutorial). Replay it with **Tutorial** beside **Solo game**. Neither practice mode affects ranked results. Leaving a solo match for the lobby ends that local match. Open **Rules** in the lobby for the ranked rulebook and all twelve cards.
 
 ## Summoner
 
@@ -18,7 +21,13 @@ Open **Summoner** for your Elo, rank, lifetime wins, losses, win/loss ratio and 
 
 ## Ability matches
 
-New human and ranked computer matches start in card selection. The Edge Function validates each move and stores the pending turn, private targets, cards, and rolls with the board. No database migration is required. Existing matches without a deck use the earlier rules until completion. Deploy the shared abilities.js module alongside the engine, AI and configuration. A pending reaction uses the normal seven-day decision deadline.
+New human and ranked computer matches start with 50 gold per player. Each side secretly picks three of twelve cards. Both sets become public once locked. See the [full card reference](README.md#special-abilities).
+
+Before either side submits a secret summon, play pre-summon cards. After Raise, play pre-roll cards. After Fight, play post-roll cards before payout. The first seat alternates by round. Players take turns in each ability phase and can combine cards. Passing closes that window for you. You can still respond with Nullify. Banish gives a player facing elimination a final opportunity to restore an affordable die.
+
+Every card played starts its own ten-round cooldown, including cancelled cards and Nullify. **Back R12** means a card played in round 1 can be used again in round 12. Leaving and rejoining preserves card timers and pending reactions. Only advancing rounds counts toward recovery.
+
+The Edge Function validates each move and stores the pending turn, private targets, cards, and rolls with the board. No database migration is required. Existing matches without a deck use the earlier rules until completion. Deploy the shared abilities.js module alongside the engine, AI and configuration. A pending reaction uses the normal seven-day decision deadline.
 
 ## My games
 
@@ -26,17 +35,19 @@ New ranked matches against humans and computers have a 50-round limit. Matches a
 
 Select **Lobby** from My games or an open match to browse all other players. Online players appear first. Online status reflects activity in the last 35 seconds. Tap **Challenge** beside any available username, including offline players, or enter an exact username (case insensitive). Each pair can have one open invitation or active game at a time. You can have simultaneous games with different people. Invitations last seven days.
 
-Initial bets stay hidden until Raise. Only the initial bet can include extra gold. During Raise, credit is spent first and any remaining cost is charged automatically. Three initial dice lock in a pass for Raise. If both hands are full, the server resolves the round immediately while the client briefly displays Raise before Fight.
+Voluntary initial payments stay hidden until Raise. Challenger’s required die and both payments are public. Challenger and frozen dice occupy normal slots. Only Initial Summon allows extra gold. Raise uses credit first and charges exactly the remaining cost. During All In, keep adding dice until no slot or affordable die remains. If both hands are full, Raise passes automatically. Pre-roll decisions, post-roll decisions and reactions still apply.
 
-Both players can act in either order. Confirm your move and wait for “Move saved” or the next stage before closing the page. Unconfirmed edits stay on your device only until you leave. Select **My games** or reopen the Tavern to resume a game. The list sorts your turns first. “Rival ready” means the other player has submitted a move. Only the owner can see their pending dice and payment. Results stay visible until you tap **Next Round**. Each player can continue independently. The server starts the next round and its deadline immediately after the roll. Use **Round history** to review earlier rolls, contributions, refunds and balances.
+Either player can submit first during simultaneous selections. Wait for “Move saved” or the next stage before closing the page. Unconfirmed edits are local. Open **My games** to resume. Your turns appear first. Only you can see your pending secret selections and payment.
 
-Each accepted challenge or confirmed move starts a fresh seven-day deadline. Reading or leaving a game does not change it. Expiration is resolved on the first visit by either player at or after the deadline. If one player submitted, the missing player forfeits. If neither submitted in the current stage, the higher remaining gold balance wins. Equal balances trigger free D20 rolls until one player rolls higher. The server saves the rolls and scores the match once. Surrender ends a game immediately. Completed games remain under **Match history** while both accounts exist.
+Tap **Next Round** to dismiss results independently. The next deadline begins when the server settles the round, even if you are still viewing results. **Round history** shows earlier rolls, ability plays, contributions, refunds, net gold and balances.
+
+Each accepted challenge or confirmed move starts a fresh seven-day deadline. Reading or leaving a game does not change it. Expiration is resolved on the first visit by either player at or after the deadline. If one player has submitted, the other forfeits. During an ability turn or reaction, the player who owes the decision forfeits. If neither submitted in the current stage, the higher remaining gold balance wins. Equal balances trigger free D20 rolls until one player rolls higher. The server saves the rolls and scores the match once. Surrender ends a game immediately. Completed games remain under **Match history** while both accounts exist.
 
 The lobby refreshes about every nine seconds and open matches every three seconds while visible. There are no external notifications. Supabase usage limits apply. The public GitHub Pages origin is shared with other projects on the same hostname. Use a dedicated origin before handling a wider audience and update the function CORS and Auth redirects accordingly.
 
 ## Ranked games
 
-Choose **Play Computer** from Lobby or My games. A random opponent commits privately before your move each stage. Each player has one open computer match. Returning resumes that match. Each opponent keeps a fixed profile, but learns about your prior hands only within the current match.
+Choose **Play Computer** from Lobby or My games. A randomly chosen opponent commits privately before your initial summon and raise. It uses public game information and its own hand to choose card plays. Each player has one open computer match. Returning resumes that match. Each opponent keeps a fixed profile, but learns about your prior hands only within the current match.
 
 | Opponent | Difficulty | Style | Elo benchmark |
 |---|---|---|---:|

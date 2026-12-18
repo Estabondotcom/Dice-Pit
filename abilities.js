@@ -31,12 +31,12 @@ export const powers = {
   resurrection: [
     "Resurrection",
     "Pre-summon",
-    "Clear any one cooldown on either side. Summoning still costs gold.",
+    "Clear one die cooldown on either side, including Banish. Summoning still costs gold.",
   ],
   challenger: [
     "Challenger",
     "Pre-summon",
-    "Lock one shared, available die into both hands. Each side must have a slot and pay its current price into the pot.",
+    "Choose a die both sides can summon. Each player pays its current cost and locks it into a normal slot.",
   ],
   banish: [
     "Banish",
@@ -56,12 +56,12 @@ export const powers = {
   sacrifice: [
     "Sacrifice",
     "Post-roll",
-    "Remove one of your rolls and a rival die of equal or smaller size. Both payments stay in the pot and cooldowns apply.",
+    "Remove your die and a rival die of equal or smaller size. Both lose their rolls and refunds. Normal die cooldowns apply.",
   ],
   reinforce: [
     "Reinforcements",
     "Post-roll",
-    `Pay 3 gold (6 during High Stakes) into the pot to roll a bonus D6 outside the slot limit. A 6 refunds 3 gold. Divine can refund the full cost instead. No cooldown.`,
+    `Pay 3g (6g during High Stakes) into the pot for a bonus D6. It takes no slot and starts no die cooldown. A 6 refunds 3g, or Divine refunds the full cost.`,
   ],
   stakes: [
     "High Stakes",

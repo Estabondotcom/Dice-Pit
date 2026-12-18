@@ -1,6 +1,6 @@
-import { tutorial } from "./tutorial.js?v=16";
-import { rulebook } from "./rules.js?v=16";
-import {draftHTML,belt,special,windowHTML,cardClick,notes,details,afterRoll,flash,status as cardStatus,closeCard} from "./cards.js?v=16";
+import { tutorial } from "./tutorial.js?v=17";
+import { rulebook } from "./rules.js?v=17";
+import {draftHTML,belt,special,windowHTML,cardClick,notes,details,afterRoll,flash,status as cardStatus,closeCard} from "./cards.js?v=17";
 const picks=new Map();
 function chosen(s){
   if(!picks.has(s.room))picks.set(s.room,[]);
@@ -436,10 +436,10 @@ function renderMatch(s) {
           : waiting
           ? "Move saved. You can leave and return later."
           : phase === "raise"
-            ? "Credit is spent first. Pay only the difference or pass. No extra gold."
+            ? s.allIn ? "All In · Add dice while you have room and can afford one. Credit applies first." : "Credit is spent first. Pay only the difference or pass. No extra gold."
           : s.ready
             ? "Your opponent has moved."
-            : "Initial payments stay secret until Raise.") +
+            : "Voluntary payments stay secret until Raise.") +
         "<br>Deadline · " +
         dateLabel(s.deadline) +
         "</p>" +

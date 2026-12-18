@@ -311,6 +311,11 @@ try {
   assert.match(await rules.locator("tbody tr").last().innerText(), /3 rounds.*Round 5/);
   await rules.locator("#abilities summary").tap();
   assert.equal(await rules.locator("#abilities b").count(), 12);
+  assert.match(await rules.innerText(), /Back R12/);
+  assert.deepEqual(await rules.locator("#abilities h3").allTextContents(),
+    ["Pre-summon", "Pre-roll", "Post-roll", "Reaction"]);
+  await rules.locator("summary", { hasText: "Card combinations" }).tap();
+  assert.match(await rules.innerText(), /a D10 showing 9/);
   await rules.locator("#ranked summary").tap();
   assert.match(await rules.innerText(), /seven days/);
   await bob.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
