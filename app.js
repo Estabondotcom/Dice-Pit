@@ -1,4 +1,4 @@
-import { practiceBoard, coach } from "./tutorial.js?v=13";
+import { practiceBoard, coach } from "./tutorial.js?v=14";
 const training = new URLSearchParams(location.search).has("tutorial");
 import { cooldownTable, rulebook } from "./rules.js?v=13";
 import { matchup, phaseBanner } from "./phase.js";

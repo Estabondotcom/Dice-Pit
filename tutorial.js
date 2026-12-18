@@ -88,7 +88,7 @@ function instruction({ phase, round }, chosen, selected, pay) {
     return [
       [
         '[data-pick="fortune"]',
-        "Pick Fortune’s Favor. Later you’ll roll a die twice and keep the higher number.",
+        `In Dice Pit, you and a rival spend gold to summon dice. The higher roll total wins the pot. Win the match by leaving your rival unable to afford a die or by having more gold at the round limit.\n\nFirst, pick Fortune’s Favor to roll a die twice and keep the higher result.`,
       ],
       [
         '[data-pick="reinforce"]',
@@ -182,6 +182,7 @@ export function coach() {
   tip.id = "coach";
   tip.innerHTML =
     '<a href="./index.html">Exit tutorial</a><b></b><div id="guidance" role="status"></div>';
+  tip.querySelector("#guidance").style.whiteSpace = "pre-line";
   document.querySelector("main").before(tip);
   return function guide(g, chosen, selected) {
     const [selector, message] = instruction(
@@ -226,6 +227,7 @@ export function coach() {
       return;
     }
     const bounds = target.getBoundingClientRect();
+    target.style.scrollMarginTop = tip.offsetHeight + "px";
     if (
       bounds.top < tip.getBoundingClientRect().bottom + 10 ||
       bounds.bottom > innerHeight - 16
