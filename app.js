@@ -1,3 +1,5 @@
+import { practiceBoard, coach } from "./tutorial.js?v=12";
+const training = new URLSearchParams(location.search).has("tutorial");
 import { cooldownTable, rulebook } from "./rules.js";
 import { matchup, phaseBanner } from "./phase.js";
 import { sound, setSound, roundSounds } from "./sound.js";
@@ -24,6 +26,7 @@ function read(key, fallback) {
   }
 }
 function save(key, v) {
+  if (training) return;
   try {
     localStorage.setItem("pit-" + key, JSON.stringify(v));
   } catch {}
@@ -62,6 +65,16 @@ if (!read("season-2", false)) {
   save("season-2", true);
 }
 let stats = read("stats", {});
+const lesson = training ? practiceBoard() : null;
+if (training) {
+  let sound = true;
+  try { sound = localStorage.getItem("pit-tavern-sound") !== "off"; } catch {}
+  prefs = { ai: "Sven", sound, fast: false, speed: 1, r: defaults };
+}
+const guide = training ? coach() : null;
+function updateGuide() {
+  if (guide && !busy) guide(g,chosen,selected);
+}
 let g, history, board, selected, chosen, busy=false;
 const active = () => ["summon", "raise"].includes(g.phase);
 const me = () => g.players[0];
@@ -71,7 +84,7 @@ const stage=document.createElement("article");
 $("phase").after(stage);
 const table=$("human").closest("article");
 function reset() {
-  board=companion({style:prefs.ai,mistake:0},prefs.r);
+  board=lesson?.board ?? companion({style:prefs.ai,mistake:0},prefs.r);
   g=board.g;
   history=[];
   chosen=[];
@@ -164,8 +177,9 @@ $("action").onclick = (e) => {
 async function advance(input) {
   if(busy)return;
   busy=true;
+  if (training) document.querySelector("main .guided")?.classList.remove("guided");
   try {
-    if(g.phase==="over")return reset();
+    if(g.phase==="over")return training ? location.replace("./index.html") : reset();
     if(g.phase==="result"){
       g=board.g;prepare();
       if(active())await phaseBanner(g.phase,g.round,prefs);
@@ -173,12 +187,15 @@ async function advance(input) {
     }
     const prev=view(g,0), previous=board.result;
     const stageName=prev.reaction?.stage || prev.phase;
-    move(board,0,{phase:g.phase,round:g.round,step:g.step,...(input||{add:selected,pay:$("pay").valueAsNumber})});
+    const action={phase:g.phase,round:g.round,step:g.step,...(input||{add:selected,pay:$("pay").valueAsNumber})};
+    if (lesson) lesson.play(action);
+    else move(board,0,action);
     const h=previous!==board.result?board.result:null;
     const now=view(g,0);
     const rolled=!!h || afterRoll(now);
     const newEvents=(h?.events||g.events).slice(prev.events.length);
     if(!prefs.fast)flash(newEvents);
+    if(training && input?.cast==="reinforce") sound("roll");
     if(prev.phase==="draft")await matchup(prefs.ai,"You",prefs);
     if(prev.phase==="summon" && !input && g.phase!=="raise" && now.reaction?.stage!=="raise"){
       const paid=h?.players || g.players;
@@ -199,7 +216,7 @@ async function advance(input) {
     }
     if(h){
       history.push(h);
-      if(h.gameWinner!==null){
+      if(!training && h.gameWinner!==null){
         const s=(stats[prefs.ai]??={games:0,wins:0,rounds:0});
         s.games++;s.wins+=Number(h.gameWinner===0);s.rounds+=h.round;save("stats",stats);
       }
@@ -209,7 +226,7 @@ async function advance(input) {
     prepare(!!input && stageName===(now.reaction?.stage||now.phase) && !h);
     if(active() && g.phase!==stageName)await phaseBanner(g.phase,g.round,prefs);
   }catch(e){hint(e.message);if(!stage.hidden)alert(e.message);}
-  finally{busy=false;}
+  finally{busy=false;updateGuide();}
 }
 function side(p, i) {
   const label = i ? prefs.ai : "You";
@@ -709,6 +726,10 @@ $("mute").onclick = () => {
 };
 effects();
 reset();
+if (training) {
+  updateGuide();
+  document.addEventListener("click", updateGuide);
+}
 
 document.addEventListener("visibilitychange", () => {
   if (!special(g.phase) && !document.hidden && !document.querySelector("dialog[open], .phase-veil"))

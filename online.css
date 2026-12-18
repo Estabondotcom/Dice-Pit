@@ -287,54 +287,8 @@
   text-align: center;
   padding: clamp(12px, 4vw, 24px);
 }
-.lesson-top, .lesson-hand {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-}
-.lesson-top button { color: var(--gold); }
 .lesson h2 { font-size: 21px; outline: none; }
 .lesson p { color: #efdfc6; font: 16px/1.5 system-ui; }
-.lesson .die { display: block; width: 60px; margin: auto; }
-.lesson-hand {
-  border-top: 1px solid var(--line);
-  padding: 8px 0;
-  font-weight: bold;
-  color: var(--gold);
-}
-.lesson-hand span { font: 13px system-ui; color: var(--muted); }
-.lesson-hand .die { width: clamp(38px, 12vw, 54px); }
-.lesson .pile { margin: 28px auto; }
-.lesson .spell {
-  display: grid;
-  gap: 6px;
-  margin: 8px auto;
-  overflow-wrap: anywhere;
-}
-.lesson-cards {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 4px;
-}
-.lesson-cards .spell {
-  width: 100%;
-  font-size: clamp(11px, 3vw, 14px);
-  padding: 14px 2px;
-  opacity: 1;
-}
-.lesson-cards svg { width: 44px; }
-.lesson [data-next] {
-  margin: 14px auto 4px;
-  border-color: var(--gold);
-  box-shadow: 0 0 16px #eca52d33;
-}
-.lesson-ledger {
-  color: var(--gold);
-  padding: 12px;
-  background: #100d0a;
-  font-size: 19px;
-}
 @media(max-width: 370px) {
   .play-links { flex-direction: column; gap: 0; }
   .play-links a { font-size: 14px; }

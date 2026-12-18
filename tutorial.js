@@ -1,142 +1,235 @@
 import { draft, move } from "./abilities.js";
-import { die, pile } from "./art.js";
-import { card } from "./cards.js?v=11";
+import { defaults } from "./config.js";
 
-// This board is never sent to the server or counted in practice statistics.
 export function tutorial(invited = false) {
+  const start = () => location.assign("./solo.html?tutorial");
+  if (!invited) return start();
   const dialog = document.createElement("dialog");
   dialog.className = "lesson";
   dialog.setAttribute("aria-labelledby", "lesson-title");
+  dialog.innerHTML = `<h2 id="lesson-title">Welcome to Dice Pit</h2>
+    <p>Play three guided rounds against Sven. Learn to summon dice, turn a loss into a win and use Fortune’s Favor. Scripted rolls won’t affect your record.</p>
+    <button data-exit>Skip</button><button class="primary" data-next>Start tutorial</button>`;
+  dialog.querySelector("[data-exit]").onclick = () => dialog.close();
+  dialog.querySelector("[data-next]").onclick = start;
   dialog.onclose = () => dialog.remove();
   document.body.append(dialog);
+  dialog.showModal();
+}
 
-  const board = draft();
+// Only the isolated training board uses scripted opponents and rolls.
+// The regular engine still checks payments, ability timing and payouts.
+const rounds = [
+  {
+    die: 8,
+    rolls: [
+      [4, 4],
+      [6, 5],
+      [8, 6],
+    ],
+  },
+  {
+    die: 8,
+    rolls: [
+      [10, 5],
+      [8, 7],
+      [6, 4],
+    ],
+  },
+  {
+    die: 12,
+    rolls: [
+      [20, 4],
+      [20, 17],
+      [4, 2],
+      [12, 10],
+    ],
+  },
+];
+
+export function practiceBoard() {
+  const board = draft({ ...defaults, roundLimit: rounds.length });
+  const rolls = rounds.flatMap((r) => r.rolls);
+  const rng = () => {
+    const [sides, value] = rolls.shift();
+    return (value - 0.5) / sides;
+  };
   const { g } = board;
-  // D4, two Fortune rolls, rival D12 and D10, then the bonus D6.
-  const rolls = [0.85, 0.12, 0.42, 0.86, 0.45, 0.72];
-  function play(seat, action) {
-    move(
-      board,
-      seat,
-      { phase: g.phase, step: g.step, round: g.round, ...action },
-      () => rolls.shift(),
+  function rival() {
+    while (g.phase !== "over" && !board.pending[1]) {
+      const d = rounds[g.round - 1].die;
+      const action = {
+        draft: { cards: ["fortune", "sabotage", "resurrection"] },
+        summon: { add: [d], pay: g.r.cost[d] },
+        raise: { add: [], pay: 0 },
+      }[g.phase] || { pass: true };
+      move(
+        board,
+        1,
+        { phase: g.phase, round: g.round, step: g.step, ...action },
+        rng,
+      );
+    }
+  }
+  rival();
+  return {
+    board,
+    play(action) {
+      move(board, 0, action, rng);
+      rival();
+    },
+  };
+}
+
+function instruction({ phase, round }, chosen, selected, pay) {
+  const die = (d) => '#human [data-d="' + d + '"]';
+  const action = (text) => ["#action", text];
+  if (phase === "draft")
+    return [
+      [
+        '[data-pick="fortune"]',
+        "Pick Fortune’s Favor. Later you’ll roll a die twice and keep the higher number.",
+      ],
+      [
+        '[data-pick="reinforce"]',
+        "Pick Reinforcements. It adds a free D6 after you see the rolls.",
+      ],
+      [
+        '[data-pick="resurrection"]',
+        "Pick Resurrection to fill your last slot. It clears a cooldown, but we’ll save it today.",
+      ],
+      [
+        "[data-lock]",
+        "Lock your three cards. Both players can see them. Each works once per match.",
+      ],
+    ][chosen.length];
+  if (phase === "summon") {
+    if (!selected.length)
+      return [
+        [
+          die(4),
+          "Tap the D4. It costs 2 gold. Your dice stay hidden until Fight.",
+        ],
+        [
+          die(10),
+          "Tap the D10. A bigger die can roll higher, but this one will sit out next round.",
+        ],
+        [
+          die(20),
+          "The D10 is cooling down. Tap the D20 to give Fortune’s Favor a big range.",
+        ],
+      ][round - 1];
+    if (round === 1 && pay === 2)
+      return [
+        "#plus",
+        "Tap + once to bank 1 gold of credit. Only the initial summon allows extra gold.",
+      ];
+    return action(
+      round === 1
+        ? "Commit 3 gold. Your D4 locks in and the extra gold helps pay for your raise."
+        : "Summon your die. Both bets will appear during Raise.",
     );
   }
-  const cast = (id) => card(id, "data-next", true);
-  const pick = (d, label) =>
-    `<button class="lesson-pick" data-next>${die(d)}${label}</button>`;
-  const faces = (p) =>
-    p.dice
-      .map((d, i) => `<span>${die(d, p.rolls[i])}D${d} · ${p.rolls[i]}</span>`)
-      .join("");
-  const table = ([you, rival]) => `
-    <div class="lesson-hand">Sven · ${rival.total}${faces(rival)}</div>
-    <div class="lesson-hand">You · ${you.total}${faces(you)}</div>`;
-  const steps = [
-    () => [
-      "Welcome to Dice Pit",
-      "Try one guided round against Sven. The rolls are scripted, and your rating and record are safe.",
-      pile,
-      "Start tutorial",
-    ],
-    () => [
-      "Choose your cards",
-      "This scripted practice does not affect your record. Start with 50 gold. Win by leaving your rival unable to summon, or lead in gold after 50 rounds. Pick three cards before each match. Both players see them once locked. Each works once.",
-      '<div class="lesson-cards">' +
-        ["fortune", "reinforce", "resurrection"]
-          .map((id) => card(id, "disabled", true))
-          .join("") +
-        "</div>",
-      "Lock these three",
-    ],
-    () => {
-      play(0, { cards: ["fortune", "reinforce", "resurrection"] });
-      play(1, { cards: ["fortune", "sabotage", "resurrection"] });
+  if (phase === "raise") {
+    if (!selected.length && round === 1)
       return [
-        "Initial summon",
-        "Pick one to three different dice. Your payment stays hidden until Raise. Dice stay secret until Fight. Tap the D4 to start small.",
-        pick(4, "Select D4 · 2g"),
+        die(6),
+        "Sven paid 4 gold. Add a D6. Your credit covers 1 of its 3 gold.",
       ];
-    },
-    () => [
-      "Bank a surprise",
-      "The D4 costs 2g. Commit 12g now to bank 10g of summoning credit. You can bluff only on the initial summon. Once confirmed, your dice and payment are locked.",
-      '<div class="lesson-ledger">2g cost + 10g credit</div>',
-      "Commit 12g",
-    ],
-    () => {
-      play(0, { add: [4], pay: 12 });
-      play(1, { add: [12, 10], pay: 11 });
+    if (!selected.length && round === 3)
       return [
-        "Raise",
-        "Sven committed 11g. His dice stay hidden until Fight. You may add dice once, up to three total. Credit pays first, then you pay the exact difference. Unused credit stays in the pot.",
-        `<p>Pot · ${g.pot}g &nbsp; Your gold · ${g.players[0].gold}g</p>` +
-          pick(20, "Add D20 · 0g extra"),
+        die(4),
+        "Add a D4 for 2 gold. You’ll choose which die gets Fortune’s Favor next.",
       ];
-    },
-    () => {
-      play(0, { add: [20], pay: 0 });
-      play(1, { add: [], pay: 0 });
-      return [
-        "Before the roll",
-        "Tap Fortune’s Favor to use it on your D20. It rolls twice and keeps the higher value. An opponent with Nullify could cancel your card, but Sven doesn’t have it.",
-        cast("fortune"),
-      ];
-    },
-    () => {
-      play(0, { cast: "fortune", target: 1 });
-      play(1, { pass: true });
-      return [
-        "Fight",
-        "Your D20 rolled 3 and 9, so you kept 9. Your D4 rolled its maximum, earning a 2g refund at payout. You’re three points behind. Tap Reinforcements to add a free D6 before the round ends.",
-        table(g.players) + cast("reinforce"),
-      ];
-    },
-    () => {
-      play(0, { cast: "reinforce", target: null });
-      const { players, award } = board.result;
-      const [you] = players;
-      return [
-        "You win the round",
-        `The extra D6 rolled 5. You get ${you.refund}g back and win the remaining ${award}g. Subtract your 12g payment to find your net gain. A tied roll would carry the remaining pot forward.`,
-        table(players) +
-          `<div class="lesson-ledger">+${you.net}g net · ${you.gold}g balance</div>`,
-        "Next round",
-      ];
-    },
-    () => [
-      "Bring back your D20",
-      "The D4, D6 and D8 are ready every round. D10 rests for one round, D12 for two and D20 for three. Tap Resurrection to clear your D20’s cooldown now.",
-      cast("resurrection"),
-    ],
-    () => {
-      play(0, { cast: "resurrection", target: 20 });
-      return [
-        "Ready to duel",
-        "Your D20 is available again at its normal cost. You’ve spent all three cards. A new match gives you a fresh choice. Practice in Solo game or play a ranked match in the lobby.",
-        pick(20, "Finish tutorial"),
-      ];
-    },
-  ];
-  let index = invited ? 0 : 1;
-  function render() {
-    const [title, copy, visual, action] = steps[index]();
-    dialog.innerHTML = `
-      <div class="lesson-top"><small>${index ? "Practice · " + index + " / " + (steps.length - 1) : "Guided practice"}</small>
-      <button data-exit>${index ? "Exit" : "Skip"}</button></div>
-      <h2 tabindex="-1" id="lesson-title">${title}</h2>
-      <p>${copy}</p>${visual}
-      ${action ? '<button class="primary" data-next>' + action + "</button>" : ""}`;
-    dialog.querySelector("h2").focus({ preventScroll: true });
-    dialog.scrollTop = 0;
+    return action(
+      round === 2
+        ? "Hold with the D10 alone. Confirm without adding dice or paying more."
+        : "Confirm your raise. You pay only the remaining cost.",
+    );
   }
-  dialog.onclick = (e) => {
-    if (e.target.closest("[data-exit]")) dialog.close();
-    else if (e.target.closest("[data-next]")) {
-      if (++index === steps.length) dialog.close();
-      else render();
+  if (phase === "pre" && round === 3)
+    return [
+      '[data-side="0"][data-spell="fortune"]',
+      "Tap Fortune’s Favor before rolling, then choose your D20.",
+    ];
+  if (phase === "post" && round === 2)
+    return [
+      '[data-side="0"][data-spell="reinforce"]',
+      "You’re losing 5 to 7. Tap Reinforcements, then Activate. A 3 or higher wins.",
+    ];
+  if (phase === "pre")
+    return [
+      "[data-pass]",
+      "Pass before the roll. Save Fortune’s Favor for round three.",
+    ];
+  if (phase === "post")
+    return [
+      "[data-pass]",
+      "You lead 9 to 6. Pass to keep Reinforcements for later. Your D4 rolled its maximum and refunds 2 gold.",
+    ];
+  return action(
+    [
+      "You won 9 to 6 without cards. After your payments and refund, you gained 4 gold. Start round two.",
+      "The free D6 rolled 4. That turned 5–7 into a 9–7 win. Start the final round.",
+      "Fortune’s Favor kept 17 instead of 4. You won 19–10 instead of losing 6–10. Training complete! Ranked games last up to 50 rounds.",
+    ][round - 1],
+  );
+}
+
+export function coach() {
+  document.body.classList.add("training");
+  const tip = document.createElement("aside");
+  tip.id = "coach";
+  tip.innerHTML =
+    '<a href="./index.html">Exit tutorial</a><b></b><div id="guidance" role="status"></div>';
+  document.querySelector("main").before(tip);
+  return function guide(g, chosen, selected) {
+    const [selector, message] = instruction(
+      g,
+      chosen,
+      selected,
+      Number(document.getElementById("pay").value),
+    );
+    const target = document.querySelector(selector);
+    for (const control of document.querySelectorAll(
+      "main button, main input",
+    )) {
+      control.disabled = control !== target;
+      control.classList.toggle("guided", control === target);
+      control.removeAttribute("aria-describedby");
     }
+    if (g.phase === "over") target.textContent = "Finish tutorial";
+    tip.querySelector("b").textContent =
+      g.phase === "draft"
+        ? "Guided practice · Scripted rolls"
+        : "Practice · Round " + g.round + " of 3";
+    tip.querySelector("div").textContent = message;
+    target.setAttribute("aria-describedby", "guidance");
+    const popup = document.querySelector(".spell-detail[open]");
+    if (popup) {
+      const options = popup.querySelectorAll("[data-target]");
+      options.forEach((button, i) => {
+        button.disabled = i !== 0;
+        button.classList.toggle("guided", i === 0);
+      });
+      popup.querySelector("p").textContent =
+        g.phase === "pre"
+          ? "Choose D20 to roll it twice."
+          : "Activate to roll your free D6.";
+      return;
+    }
+    const result = ["result", "over"].includes(g.phase);
+    document.body.classList.toggle("lesson-result", result);
+    if (result) {
+      document.getElementById("arena").style.scrollMarginTop = tip.offsetHeight + 6 + "px";
+      document.getElementById("arena").scrollIntoView({block:"start"});
+      return;
+    }
+    const bounds = target.getBoundingClientRect();
+    if (
+      bounds.top < tip.getBoundingClientRect().bottom + 10 ||
+      bounds.bottom > innerHeight - 16
+    )
+      target.scrollIntoView({ block: "center" });
   };
-  render();
-  dialog.showModal();
 }

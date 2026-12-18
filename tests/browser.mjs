@@ -215,19 +215,60 @@ try {
     if (id === a) {
       await p.tap(".lesson [data-exit]");
     } else {
-      for (let step = 0; step < 10; step++) {
-        assert.ok(await p.locator(".lesson").evaluate(el => el.scrollWidth <= el.clientWidth));
-        if (step === 7) assert.match(await p.innerText(".lesson"), /\+11g net · 61g balance/);
-        await p.tap(".lesson [data-next]");
-      }
+      await p.tap(".lesson [data-next]");
+      const tap = async selector => {
+        const target = p.locator(selector + ".guided");
+        await target.waitFor();
+        await target.tap();
+      };
+      for (const id of ["fortune", "reinforce", "resurrection"])
+        await tap('[data-pick="' + id + '"]');
+      await tap("[data-lock]");
+      await p.waitForSelector(".versus");
+      await tap('#human [data-d="4"]');
+      assert.ok(await p.isDisabled('#human [data-d="20"]'));
+      await tap("#plus");
+      await tap("#action");
+      await tap('#human [data-d="6"]');
+      assert.equal(await p.inputValue("#pay"), "2");
+      await tap("#action");
+      await tap("[data-pass]");
+      await p.waitForSelector('[data-phase="fight"]');
+      await tap("[data-pass]");
+      await p.waitForSelector("#action.guided");
+      assert.match(await p.innerText("#arena"), /[+]4 gold net/i);
+      await tap("#action");
+      await tap('#human [data-d="10"]');
+      await tap("#action");
+      await tap("#action");
+      await tap("[data-pass]");
+      await p.waitForSelector('[data-spell="reinforce"].guided');
+      assert.match(await p.innerText("#arena"), /= 7[\s\S]*= 5/);
+      assert.ok(await p.isDisabled("[data-pass]"));
+      await tap('[data-spell="reinforce"]');
+      await tap("[data-target]");
+      await p.waitForSelector("#action.guided");
+      assert.match(await p.innerText("#arena"), /= 9/);
+      await tap("#action");
+      await tap('#human [data-d="20"]');
+      await tap("#action");
+      await tap('#human [data-d="4"]');
+      await tap("#action");
+      await tap('[data-spell="fortune"]');
+      assert.ok(await p.isDisabled('[data-target="1"]'));
+      await tap("[data-target]");
+      await p.waitForSelector("#action.guided");
+      assert.match(await p.innerText("#arena"), /= 19/);
+      assert.equal(await p.evaluate(() => localStorage.getItem("pit-stats")), null);
+      await tap("#action");
     }
-    await p.waitForSelector(".lesson", { state: "detached" });
+    await p.waitForSelector("#find");
     await p.reload();
     await p.waitForSelector("text=Welcome");
     assert.equal(await p.locator(".lesson").count(), 0);
     await p.tap("#tutorial");
-    assert.equal(await p.innerText(".lesson [data-next]"), "Lock these three");
-    await p.tap(".lesson [data-exit]");
+    await p.tap("#coach a");
+    await p.waitForSelector("#find");
     return p;
   }
   const alice = await player(a, "Alice"),

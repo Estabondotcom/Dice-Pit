@@ -1,4 +1,4 @@
-import { tutorial } from "./tutorial.js";
+import { tutorial } from "./tutorial.js?v=12";
 import { rulebook } from "./rules.js";
 import {draftHTML,belt,special,windowHTML,cardClick,notes,details,afterRoll,flash,status as cardStatus,closeCard} from "./cards.js?v=11";
 const picks=new Map();

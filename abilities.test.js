@@ -331,3 +331,41 @@ test("save Nullify against a hopeless bonus roll and counter a close one", () =>
   s.self.total = 12;
   assert.equal(strategy(s).cast, "nullify");
 });
+
+import { practiceBoard } from "./tutorial.js";
+
+test("guided practice wins cleanly, then reverses two losing hands", () => {
+  const { board, play } = practiceBoard();
+  const { g } = board;
+  const act = input => play({ phase: g.phase, round: g.round, step: g.step, ...input });
+  act({ cards: ["fortune", "reinforce", "resurrection"] });
+  act({ add: [4], pay: 3 });
+  assert.equal(g.players[0].credit, 1);
+  act({ add: [6], pay: 2 });
+  act({ pass: true });
+  act({ pass: true });
+  assert.deepEqual(board.result.events, []);
+  assert.equal(board.result.winner, 0);
+  assert.equal(board.result.players[0].net, 4);
+
+  act({ add: [10], pay: 5 });
+  act({ add: [], pay: 0 });
+  act({ pass: true });
+  assert.deepEqual(g.players.map(p => p.total), [5, 7]);
+  act({ cast: "reinforce", target: null });
+  assert.deepEqual(board.result.players.map(p => p.total), [9, 7]);
+  assert.equal(board.result.winner, 0);
+
+  act({ add: [20], pay: 10 });
+  act({ add: [4], pay: 2 });
+  act({ cast: "fortune", target: 0 });
+  const [you, rival] = board.result.players;
+  assert.deepEqual(you.favorRolls, [4, 17]);
+  assert.ok(you.favorRolls[0] + you.rolls[1] < rival.total);
+  assert.deepEqual([you.total, rival.total], [19, 10]);
+  assert.equal(board.result.winner, 0);
+  assert.equal(g.winner, 0);
+  assert.equal(g.phase, "over");
+  assert.equal(practiceBoard().board.g.phase, "draft");
+  assert.equal(defaults.roundLimit, 50);
+});
