@@ -110,34 +110,120 @@ export function loadout(style, rng = Math.random) {
 }
 export function companion(bot, r, rng = Math.random) {
   const board = draft(r);
-  board.bot = bot;
+  // Only the profile is public before both players lock their cards.
+  const { deck, ...profile } = bot;
+  board.bot = profile;
   board.model = {};
-  board.pending[1] = { cards: loadout(bot.style, rng) };
+  board.pending[1] = { cards: deck ? [...deck] : loadout(bot.style, rng) };
   return board;
 }
 
 // Only public information and this seat's own hand reach ability decisions.
-export function strategy(s) {
-  const { self: p, other: o, phase } = s;
-  if (phase === "react") return { cast: "nullify", target: null };
+// Estimate the next bankroll from public rolls before deciding on High Stakes.
+function projectedGold(s, seat) {
+  const hands = [s.self, s.other];
+  let pot = s.pot;
+  const balances = hands.map((hand) => {
+    let gold = hand.gold;
+    hand.dice.forEach((d, j) => {
+      const held = !j && hand.frozen;
+      const cost = j === hand.bonus ? 0 : held ? held.paid : s.r.cost[d];
+      const critical =
+        hand.rolls[j] === d && cost
+          ? Math.floor((s.r.cost[d] * s.r.mult) / (s.stakes ? 2 : 1))
+          : 0;
+      const refund =
+        j === hand.divine || held?.divine ? cost : Math.min(cost, critical);
+      if (hand.freeze === j) pot -= cost;
+      else {
+        pot -= refund;
+        gold += refund;
+      }
+    });
+    return gold;
+  });
+  return balances[seat] + (hands[seat].total > hands[1 - seat].total ? pot : 0);
+}
+
+export function strategy(s, style = "Tactical") {
+  const { self: p, other: o, phase, r } = s;
+  const last = r.roundLimit > 0 && s.round === r.roundLimit;
+  const bold = style === "Aggressive" || style === "Deceiver";
+  if (phase === "react") {
+    const a = s.reaction;
+    // Save the counter for threats that could change a payout.
+    if (!a.counter && !last && !bold) {
+      if (a.id === "reinforce" && p.total - o.total > 6) return { pass: true };
+      if (a.id === "resurrection" && a.target < 10) return { pass: true };
+      if (a.id === "divine" && o.total > p.total && o.freeze == null)
+        return { pass: true };
+    }
+    return { cast: "nullify", target: null };
+  }
   const scores = [];
   for (const id of s.cards[s.seat]) {
     for (const j of targets(s, id)) {
       const d = p.dice[j],
         diff = o.total - p.total;
-      const score = {
-        resurrection:
-          j >= 10 && s.r.cost[j] <= p.gold + p.credit && p.dice.length < s.r.max
-            ? j
-            : 0,
-        fortune: d >= 10 || s.pot >= 24 || p.gold < 6 ? d : 0,
-        sabotage: o.initial >= 8 || s.pot >= 24 ? 10 : 0,
-        reinforce: diff >= 0 && diff <= 6 ? 12 : 0,
-        divine:
-          p.rolls?.[j] !== d && (diff >= 0 || p.gold < 6) ? s.r.cost[d] : 0,
-        freeze: (o.dice?.[j] || 0) / 2 - (o.rolls?.[j] || 0),
-        stakes: p.gold > o.gold && o.gold < 15 ? 5 : 0,
-      }[id];
+      let score = 0;
+      switch (id) {
+        case "resurrection":
+          if (
+            r.cost[j] <= p.gold + p.credit &&
+            p.dice.length < r.max &&
+            (last || j === 20 || s.pot >= 16 || p.gold < 10)
+          )
+            score = j * p.cd[j];
+          break;
+        case "fortune":
+          if (last || d >= (bold ? 10 : 12) || s.pot >= 24 || p.gold < 6)
+            score = d;
+          break;
+        case "sabotage":
+          if (last || o.initial >= (bold ? 6 : 10) || s.pot >= 26 || p.gold < 6)
+            score = 11;
+          break;
+        case "reinforce":
+          if (diff >= 0 && diff <= 6) score = 30 - diff;
+          break;
+        case "divine": {
+          const paid = !j && p.frozen ? p.frozen.paid : r.cost[d];
+          const critical =
+            p.rolls[j] === d
+              ? Math.floor((r.cost[d] * r.mult) / (s.stakes ? 2 : 1))
+              : 0;
+          // A refund on a winning hand just moves gold out of our own award.
+          if (
+            diff >= 0 &&
+            (last || paid >= 5 || p.gold < 6 || style === "Conservative")
+          )
+            score = paid - critical;
+          break;
+        }
+        case "freeze":
+          // A low locked roll consumes a slot. Avoid keeping a broke rival alive.
+          if (
+            projectedGold(s, 1) >=
+            Math.min(...Object.values(r.cost)) / (s.stakes ? 2 : 1)
+          )
+            score =
+              (o.dice[j] + 1) / 2 -
+              o.rolls[j] -
+              (diff < 0 ? r.cost[o.dice[j]] / 4 : 0);
+          break;
+        case "stakes": {
+          const ours = projectedGold(s, 0),
+            theirs = projectedGold(s, 1);
+          if (
+            ours >= 12 &&
+            ours >= theirs + 10 &&
+            theirs < 25 &&
+            o.freeze == null
+          )
+            score = 8;
+          break;
+        }
+      }
       if (score > 0) scores.push({ cast: id, target: j, score });
     }
   }
@@ -245,7 +331,7 @@ function decide(b, rng) {
     v = view(g, 1);
   if (!b.botChecked) {
     b.botChecked = true;
-    const move = strategy(v);
+    const move = strategy(v, bot.style);
     if (move.cast) {
       card(b, 1, { ...move, step: g.step }, rng);
       return;
@@ -284,7 +370,7 @@ function advance(b, rng) {
         }
       }
       if (!b.bot || i !== 1) return;
-      card(b, 1, { ...strategy(view(g, 1)), step: g.step }, rng);
+      card(b, 1, { ...strategy(view(g, 1), b.bot.style), step: g.step }, rng);
       continue;
     }
     if (b.bot && !b.pending[1]) {

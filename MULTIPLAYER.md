@@ -46,6 +46,11 @@ Choose **Play Computer** from Lobby or My games. A random opponent commits priva
 | Borin | Medium | Aggressive | 1050 |
 | Astrid | Hard | Tactical | 1200 |
 | Vesper | Hard | Adaptive | 1250 |
+| Rowan | Easy | Deceiver | 850 |
+| Iona | Medium | Tactical | 1100 |
+| Rook | Hard | Adaptive | 1300 |
+
+Rowan pairs Freeze with Fortune’s Favor and Reinforcements. Iona uses Divine Intervention, Resurrection and High Stakes. Rook picks Freeze, Sabotage and Nullify. Other profiles vary their cards between matches.
 
 Easy and Medium opponents sometimes overlook a third die for a round. Hard opponents consider the full set of legal hands. These ratings are initial design estimates. All rolls and costs follow the same official rules.
 

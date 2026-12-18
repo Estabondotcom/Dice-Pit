@@ -58,10 +58,15 @@ function prediction({ other: o, r, phase }, m, adaptive) {
     total = 0,
     square = 0;
   for (const a of combos) {
-    if (!a.length || a.length > r.max || a.some((d) => o.cd[d])) continue;
+    if (
+      (!a.length && !o.frozen) ||
+      a.length + Number(!!o.frozen) > r.max ||
+      a.some((d) => o.cd[d] || d === o.frozen?.die)
+    )
+      continue;
     const c = price(r, a);
     if (c > o.gold + o.initial || (!r.extra && c < o.initial)) continue;
-    const power = mean(a);
+    const power = mean(a) + (o.frozen?.value || 0);
     let w = Math.exp(
       -Math.abs(c - target) /
         (c < target ? 3 + 7 * (m.extra || 0) : 4 + 5 * (m.raises || 0)),
@@ -79,7 +84,8 @@ function prediction({ other: o, r, phase }, m, adaptive) {
     total += w * power;
     square += w * (variance(a) + power ** 2);
   }
-  if (!mass) return {avg:o.frozen?.value || 1, lost:0,bet:0,refund:0,v:1};
+  if (!mass)
+    return { avg: o.frozen?.value || 1, lost: 0, bet: 0, refund: 0, v: 1 };
   const avg = total / mass;
   return {
     avg,
@@ -138,12 +144,23 @@ export function choose(name, v, m = {}, rand = Math.random) {
   const forecast = ["Tactical", "Adaptive", "Deceiver"].includes(name)
     ? prediction(v, m, adaptive)
     : null;
+  const canPlay = (id) =>
+    v.cards?.[v.seat]?.includes(id) && !v.spent[v.seat].includes(id);
+  const favor = canPlay("fortune"),
+    insurance = canPlay("divine");
   const sacrifice = deceptive && rand() < 0.19;
   let best,
     high = -Infinity;
   for (const x of options) {
-    const hand = [...p.dice, ...x.add],
-      power = mean(hand);
+    const hand = [...p.dice, ...x.add];
+    const rolling = p.frozen ? hand.slice(1) : hand;
+    const largest = Math.max(0, ...rolling);
+    // Exact expected gain from taking the better of two independent rolls.
+    const boost =
+      favor && largest >= (deceptive ? 10 : 12)
+        ? (largest ** 2 - 1) / (6 * largest)
+        : 0;
+    const power = mean(rolling) + (p.frozen?.value || 0) + boost;
     let score;
     if (name === "Aggressive")
       score = power + rand() * 5 - 0.1 * downtime(r, hand, p.cd);
@@ -160,9 +177,17 @@ export function choose(name, v, m = {}, rand = Math.random) {
         (1 +
           Math.exp(
             (1.7 * (forecast.avg - power)) /
-              Math.sqrt(forecast.v + variance(hand)),
+              Math.sqrt(forecast.v + variance(rolling)),
           ));
-      const refund = sum(hand.map((d) => Math.floor(r.cost[d] * r.mult) / d));
+      const refund = sum(
+        rolling.map(
+          (d) => Math.floor((r.cost[d] * r.mult) / (v.stakes ? 2 : 1)) / d,
+        ),
+      );
+      const cover =
+        insurance && largest >= 10
+          ? Math.max(0, r.cost[largest] - refund) * 0.6
+          : 0;
       const future = dice.filter(
         (d) => !(r.delay[d] && hand.includes(d)) && !(p.cd[d] > 1),
       );
@@ -176,7 +201,7 @@ export function choose(name, v, m = {}, rand = Math.random) {
       const expectedBet = forecast.bet - forecast.refund;
       score =
         win * (pot + expectedBet + x.pay) +
-        (1 - win) * (refund - (risk ? 12 : 0)) -
+        (1 - win) * (refund + cover - (risk ? 12 : 0)) -
         x.pay -
         reserve +
         rand() * (adaptive ? 2 : deceptive ? 4 : 0.5);

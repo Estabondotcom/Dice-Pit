@@ -276,3 +276,58 @@ test("ability simulation observes the configured cutoff", () => {
   assert.equal(metrics.Unfinished, 4);
   assert.equal(metrics.Abilities, "On");
 });
+
+import { roster } from "./supabase/functions/tavern/opponents.js";
+import { computerGame } from "./supabase/functions/tavern/match.js";
+
+test("every ranked opponent plays abilities and the roster uses all eight", () => {
+  let seed = 402;
+  const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const used = new Set();
+  for (const [i, bot] of roster.entries()) {
+    const played = new Set();
+    for (let n = 0; n < 12; n++) {
+      let first = true;
+      const b = computerGame(() => {
+        if (!first) return rng();
+        first = false;
+        return (i + 0.5) / roster.length;
+      }, true);
+      assert.equal(b.bot.name, bot.name);
+      assert.equal(b.bot.deck, undefined);
+      send(b, 0, { cards: loadout("Aggressive", rng) }, rng);
+      if (bot.deck) assert.deepEqual(b.g.cards[1], bot.deck);
+      for (let j = 0; j < 700 && b.g.phase !== "over"; j++) {
+        const s = view(b.g, 0);
+        const action = strategy(s, "Aggressive");
+        send(
+          b,
+          0,
+          action.cast || !["summon", "raise"].includes(s.phase)
+            ? action
+            : choose("Aggressive", s, {}, rng),
+          rng,
+        );
+      }
+      assert.equal(b.g.phase, "over");
+      for (const id of b.g.spent[1]) {
+        used.add(id);
+        played.add(id);
+      }
+    }
+    assert.ok(played.size >= 2, bot.name);
+  }
+  assert.equal(used.size, 8);
+});
+
+test("save Nullify against a hopeless bonus roll and counter a close one", () => {
+  const b = start(["nullify", "freeze", "stakes"], post);
+  const s = view(b.g, 0);
+  s.phase = "react";
+  s.reaction = { id: "reinforce", actor: 1 };
+  s.other.total = 7;
+  s.self.total = 14;
+  assert.equal(strategy(s).pass, true);
+  s.self.total = 12;
+  assert.equal(strategy(s).cast, "nullify");
+});

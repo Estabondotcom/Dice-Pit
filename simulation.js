@@ -38,7 +38,7 @@ export function simulate(
         while (board.result === previous) {
           const i = board.pending[0] ? 1 : 0;
           const s = view(g, i);
-          const card = strategy(s);
+          const card = strategy(s, ais[i]);
           const action =
             card.cast || !["summon", "raise"].includes(s.phase)
               ? card

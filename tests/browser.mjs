@@ -95,7 +95,12 @@ try {
   });
   await solo.route("http://localhost/**", route =>
     route.fulfill({ path: process.cwd() + new URL(route.request().url()).pathname }));
+  await solo.addInitScript(() => { if (!localStorage.getItem("pit-season-2")) localStorage.setItem("pit-stats", "{\"Tactical\":{\"wins\":9}}"); });
   await solo.goto("http://localhost/solo.html");
+  assert.equal(await solo.evaluate(() => localStorage.getItem("pit-stats")), "{}");
+  await solo.evaluate(() => localStorage.setItem("pit-stats", JSON.stringify({ Tactical: { wins: 1 } })));
+  await solo.reload();
+  assert.equal(await solo.evaluate(() => JSON.parse(localStorage.getItem("pit-stats")).Tactical.wins), 1);
   await draftCards(solo);
   await solo.waitForSelector(".versus");
   assert.deepEqual(await solo.locator(".combatant div").allTextContents(), ["Tactical", "You"]);

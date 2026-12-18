@@ -236,7 +236,7 @@ function lobby(s) {
   ${leaderboard(s)}
   <div class="computer">
     ${button("computer", computer ? "Resume vs " + computer.opponent : "Play Computer", true)}
-    ${computer ? botLabel(computer.bot) : "<small>Ranked · Random opponent</small>"}
+    ${computer ? botLabel(computer.bot) : "<small>Ranked · 1 of 9 opponents</small>"}
   </div>`;
   if (tab === "lobby") return heading + directory(s);
   return (

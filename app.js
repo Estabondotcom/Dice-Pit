@@ -55,6 +55,11 @@ if (!prefs.limitMigrated) {
   prefs.limitMigrated = true;
   save("prefs", prefs);
 }
+// Start a fresh practice record once per browser, preserving settings.
+if (!read("season-2", false)) {
+  save("stats", {});
+  save("season-2", true);
+}
 let stats = read("stats", {});
 let g, history, board, selected, chosen, busy=false;
 const active = () => ["summon", "raise"].includes(g.phase);

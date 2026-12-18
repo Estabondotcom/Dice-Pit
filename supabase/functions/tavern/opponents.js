@@ -46,6 +46,30 @@ export const roster = [
     rating: 1250,
     mistake: 0,
   },
+  {
+    name: "Rowan",
+    difficulty: "Easy",
+    style: "Deceiver",
+    rating: 850,
+    mistake: 0.6,
+    deck: ["freeze", "fortune", "reinforce"],
+  },
+  {
+    name: "Iona",
+    difficulty: "Medium",
+    style: "Tactical",
+    rating: 1100,
+    mistake: 0.15,
+    deck: ["divine", "resurrection", "stakes"],
+  },
+  {
+    name: "Rook",
+    difficulty: "Hard",
+    style: "Adaptive",
+    rating: 1300,
+    mistake: 0,
+    deck: ["freeze", "sabotage", "nullify"],
+  },
 ];
 
 export function planMove(board, rng) {
