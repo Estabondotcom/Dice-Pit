@@ -148,8 +148,11 @@ try {
   await draftCards(solo,["banish","challenger","sacrifice"]);
   await solo.tap('[data-spell=banish][data-state=Ready]');
   await solo.getByRole("button",{name:"Rival · D20",exact:true}).tap();
-  await solo.waitForSelector('[data-spell=banish][data-state="Back R12"]');
-  await solo.waitForSelector('[data-spell=nullify][data-state="Back R12"]');
+  await solo.waitForSelector('[data-spell=banish][data-state="10 rounds left"]');
+  await solo.waitForSelector('[data-spell=nullify][data-state="10 rounds left"]');
+  await solo.tap('[data-spell=banish][data-state="10 rounds left"]');
+  assert.equal(await solo.innerText(".spell-detail p"), "On cooldown · 10 rounds left");
+  await solo.tap(".spell-detail button");
   await solo.tap('[data-spell=challenger][data-state=Ready]');
   await solo.getByRole("button",{name:"Both · D12 · 6g each",exact:true}).tap();
   await solo.waitForSelector('#human [data-d="12"].locked:disabled');
@@ -313,7 +316,7 @@ try {
   assert.match(await rules.locator("tbody tr").last().innerText(), /3 rounds.*Round 5/);
   await rules.locator("#abilities summary").tap();
   assert.equal(await rules.locator("#abilities b").count(), 12);
-  assert.match(await rules.innerText(), /Back R12/);
+  assert.match(await rules.innerText(), /10 rounds left/);
   assert.deepEqual(await rules.locator("#abilities h3").allTextContents(),
     ["Pre-summon", "Pre-roll", "Post-roll", "Reaction"]);
   await rules.locator("summary", { hasText: "Card combinations" }).tap();

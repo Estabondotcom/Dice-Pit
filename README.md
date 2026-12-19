@@ -22,7 +22,7 @@ For local development run `python3 -m http.server 8000` in this folder and open 
 
 ## Special abilities
 
-Every new match starts with a private choice of three distinct cards from twelve (220 combinations). Both sets become public when locked. Tap a card for its text and available targets. Each ability has an independent 10-round cooldown. A card used in round 1 is unavailable through round 11 and returns in round 12. Both sides see the return round as **Back R12**. Opponents have independent timers even if they choose the same cards. Starting a new match clears all timers. Pre-summon decisions happen before either player chooses dice. Only public effects are visible to the opponent.
+Every new match starts with a private choice of three distinct cards from twelve (220 combinations). Both sets become public when locked. Tap a card for its text and available targets. Each ability has an independent 10-round cooldown. A card used in round 1 is unavailable through round 11 and returns in round 12. Both sides see **10 rounds left** when the card is played. The count drops after each full round of cooldown. Opponents have independent timers even if they choose the same cards. Starting a new match clears all timers. Pre-summon decisions happen before either player chooses dice. Only public effects are visible to the opponent.
 
 - **Resurrection** clears one die cooldown on either side before summoning. It does not pay for or summon a die.
 - **Challenger** locks a die available to both sides into a normal slot for each. Each player pays immediately. These public payments count toward the initial contributions.

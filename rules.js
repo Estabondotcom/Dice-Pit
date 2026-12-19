@@ -53,7 +53,7 @@ export function rulebook({ ranked = false } = {}) {
     </details>
     <details id="abilities"><summary>Special abilities and reactions</summary>
       <p>Tap a card for its effect and legal targets. You can play multiple cards in a round. The starting player alternates each round. Within each phase, take turns until both players pass or have no legal cards. Passing closes that phase for you, but you can still react with Nullify.</p>
-      <p>Each card has its own ${abilityCooldown}-round timer. Use a card in round 1 and it sits out rounds 2–${ready - 1}. Both players see “Back R${ready}” until it returns in round ${ready}. A new match clears all timers. Resurrection only restores dice.</p>
+      <p>Each card has its own ${abilityCooldown}-round timer. Use a card in round 1 and it sits out rounds 2–${ready - 1}. Both players see “${abilityCooldown} rounds left” when you play it. The countdown drops after each full round, reaching “1 round left” in round ${ready - 1}. The card returns in round ${ready}. A new match clears all timers. Resurrection only restores dice.</p>
       ${abilityGuide()}
       <p>When your rival plays a card, use Nullify or allow the effect. A second Nullify cancels the first and restores the original effect. Every card played enters cooldown, even if cancelled. Cancelled summons cost nothing.</p>
     </details>

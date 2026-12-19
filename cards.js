@@ -1,6 +1,6 @@
 import { held, freezes, removed, canAdd } from "./engine.js";
 import { dice } from "./config.js";
-import { powers, targets, reinforcementCost } from "./abilities.js?v=17";
+import { abilityCooldown, powers, targets, reinforcementCost } from "./abilities.js?v=17";
 import { die, rackDie, isFrozen } from "./art.js?v=20";
 
 const cube =
@@ -89,6 +89,12 @@ export function draftHTML(chosen, waiting) {
     .join("")}</div>
  <div class="seal"><button type="button" class="primary" data-lock ${chosen.length === 3 && !waiting ? "" : "disabled"}>${waiting ? "Waiting for opponent" : "Lock abilities · " + chosen.length + " / 3"}</button></div></div>`;
 }
+// The casting round is partial. Count only complete rounds the card must sit out.
+function countdown(s, side, id) {
+  const remaining = Math.min(abilityCooldown, (s.readyAt?.[side]?.[id] ?? 0) - s.round);
+  return remaining > 0 ? remaining + (remaining === 1 ? " round left" : " rounds left") : "";
+}
+
 export function belt(s, other = false) {
   if (!s.cards?.[s.seat] || !s.cards[1 - s.seat]) return "";
   const i = other ? 1 - s.seat : s.seat;
@@ -96,8 +102,7 @@ export function belt(s, other = false) {
     '<div class="belt">' +
     s.cards[i]
       .map((id) => {
-        const readyAt = s.readyAt?.[i][id];
-        const cooling = readyAt > s.round;
+        const cooldown = countdown(s, i, id);
         const ready = !other && targets(s, id).length;
         const short =
           !other &&
@@ -106,7 +111,7 @@ export function belt(s, other = false) {
           s.self.gold < reinforcementCost(s);
         return card(
           id,
-          `data-spell="${id}" data-side="${i}" data-state="${cooling ? `Back R${readyAt}` : short ? `Need ${reinforcementCost(s)}g` : ready ? "Ready" : "Held"}"`,
+          `data-spell="${id}" data-side="${i}" data-state="${cooldown ? cooldown : short ? `Need ${reinforcementCost(s)}g` : ready ? "Ready" : "Held"}"`,
           true,
         );
       })
@@ -309,9 +314,9 @@ export function cardClick(event, s, chosen, send) {
       popup.className = "spell-detail";
       document.body.append(popup);
     }
-    const readyAt = s.readyAt?.[+b.dataset.side][id];
-    const status = readyAt > s.round
-      ? "On cooldown · Available again in round " + readyAt
+    const cooldown = countdown(s, +b.dataset.side, id);
+    const status = cooldown
+      ? "On cooldown · " + cooldown
       : b.dataset.state + " · 10-round cooldown after use";
     popup.innerHTML =
       `<div class="spell" style="--ink:${art[id][0]}">${face(id)}</div><p>${status}</p>` +

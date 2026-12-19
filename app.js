@@ -1,6 +1,6 @@
-import { practiceBoard, coach } from "./tutorial.js?v=17";
+import { practiceBoard, coach } from "./tutorial.js?v=21";
 const training = new URLSearchParams(location.search).has("tutorial");
-import { cooldownTable, rulebook } from "./rules.js?v=17";
+import { cooldownTable, rulebook } from "./rules.js?v=21";
 import { matchup, phaseBanner } from "./phase.js";
 import { sound, setSound, roundSounds } from "./sound.js";
 import { dieStatus, refreshRack } from "./rack.js";
@@ -14,7 +14,7 @@ import {
 } from "./config.js";
 import { view, minimum, held, canAdd, removed } from "./engine.js";
 import { companion, move } from "./abilities.js?v=17";
-import { draftHTML, belt, special, windowHTML, cardClick, notes, details, afterRoll, flash, status as cardStatus } from "./cards.js?v=20";
+import { draftHTML, belt, special, windowHTML, cardClick, notes, details, afterRoll, flash, status as cardStatus } from "./cards.js?v=21";
 import { die, rackDie, isFrozen, coin, portrait, pile, netBadge } from "./art.js?v=20";
 const $ = (id) => document.getElementById(id);
 const html = (id, s) => ($(id).innerHTML = s);

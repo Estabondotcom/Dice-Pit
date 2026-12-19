@@ -175,7 +175,7 @@ function instruction({ phase, round }, chosen, selected, pay) {
   return action(
     [
       "You won 9 to 6 without cards. After your payments and refund, you gained 4 gold. Start round two.",
-      "The bonus D6 rolled 4, turning 5–7 into a 9–7 win. Back R13 means Reinforcements returns in round 13 of a longer match. Start the final round.",
+      "The bonus D6 rolled 4, turning 5–7 into a 9–7 win. The countdown on Reinforcements shows how many full rounds it must sit out. Start the final round.",
       "Fortune’s Favor kept 17 instead of 4. You won 19–10 instead of losing 6–10. Training complete! Ranked games last up to 50 rounds.",
     ][round - 1],
   );

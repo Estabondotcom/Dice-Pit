@@ -943,7 +943,7 @@ input[readonly] {
 .spell[data-state="Held"] {
   opacity: 0.69;
 }
-.spell[data-state^="Back R"] {
+.spell[data-state$=" left"] {
   filter: grayscale(1);
   opacity: 0.76;
 }

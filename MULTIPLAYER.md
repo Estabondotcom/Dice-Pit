@@ -25,7 +25,7 @@ New human and ranked computer matches start with 50 gold per player. Each side s
 
 Before either side submits a secret summon, play pre-summon cards. After Raise, play pre-roll cards. After Fight, play post-roll cards before payout. The first seat alternates by round. Players take turns in each ability phase and can combine cards. Passing closes that window for you. You can still respond with Nullify. Banish gives a player facing elimination a final opportunity to restore an affordable die.
 
-Every card played starts its own ten-round cooldown, including cancelled cards and Nullify. **Back R12** means a card played in round 1 can be used again in round 12. Leaving and rejoining preserves card timers and pending reactions. Only advancing rounds counts toward recovery.
+Every card played starts its own ten-round cooldown, including cancelled cards and Nullify. Both sides see the rounds remaining. A card used in round 1 shows **10 rounds left** through round 2, **1 round left** in round 11 and becomes available in round 12. Leaving and rejoining preserves card timers and pending reactions. Only advancing rounds counts toward recovery.
 
 The Edge Function validates each move and stores the pending turn, private targets, cards, and rolls with the board. No database migration is required. Existing matches without a deck use the earlier rules until completion. Deploy the shared abilities.js module alongside the engine, AI and configuration. A pending reaction uses the normal seven-day decision deadline.
 

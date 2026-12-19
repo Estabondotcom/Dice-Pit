@@ -1,3 +1,4 @@
+import { belt } from "./cards.js";
 import { isFrozen, rackDie } from "./art.js";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -658,6 +659,14 @@ test("a cancelled card and Nullify return after ten complete rounds, including a
     assert.equal(b.g.round, round);
     hands(b, [4], [4]);
     assert.equal(b.g.phase, "pre");
+    for (const seat of [0, 1]) {
+      const snapshot = visible({board: b, seat});
+      for (const other of [false, true]) {
+        const html = belt(snapshot, other);
+        if (round === 1 || round === 12) assert.doesNotMatch(html, /rounds? left/);
+        else assert.ok(html.includes(round === 11 ? "1 round left" : (12-round) + " rounds left"));
+      }
+    }
     if (round === 1 || round === 12) {
       use(b, 0, "fortune", 0);
       assert.equal(b.g.phase, "react");
