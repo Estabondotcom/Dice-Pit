@@ -147,6 +147,9 @@ try {
   await solo.reload();
   await draftCards(solo,["banish","challenger","sacrifice"]);
   await solo.tap('[data-spell=banish][data-state=Ready]');
+  await solo.waitForSelector("[data-target]");
+  assert.equal(await solo.locator("[data-target]").count(), 6);
+  assert.equal(await solo.locator("[data-target]", {hasText:"You"}).count(), 0);
   await solo.getByRole("button",{name:"Rival · D20",exact:true}).tap();
   await solo.waitForSelector('[data-spell=banish][data-state="10 rounds left"]');
   await solo.waitForSelector('[data-spell=nullify][data-state="10 rounds left"]');
@@ -503,6 +506,9 @@ try {
     nodes.every(node => node.getBoundingClientRect().width >= 24 && node.querySelector("path"))));
   assert.ok(await bob.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await bob.tap('[data-spell=banish][data-state=Ready]');
+  await bob.waitForSelector("[data-target]");
+  assert.equal(await bob.locator("[data-target]").count(), 6);
+  assert.equal(await bob.locator("[data-target]", {hasText:"You"}).count(), 0);
   await bob.waitForSelector('[data-target] svg.die');
   await bob.getByRole("button",{name:"Rival · D20",exact:true}).tap();
   await bob.waitForSelector('[data-d="20"].cool .die');

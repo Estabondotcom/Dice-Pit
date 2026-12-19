@@ -41,7 +41,7 @@ export const powers = {
   banish: [
     "Banish",
     "Pre-summon",
-    "Block an available die on either side for three rounds, starting now. Resurrection can restore it.",
+    "Block one of your opponent’s available dice for three rounds, starting now. Resurrection can restore it.",
   ],
   freeze: [
     "Freeze",
@@ -109,15 +109,12 @@ export function targets(s, id) {
             hand.gold >= r.cost[d],
         ),
       );
-    if (id === "resurrection" || id === "banish")
+    // Negative targets belong to the opponent. Only Resurrection can target either side.
+    if (id === "banish")
+      return dice.filter(d => !o.cd[d] && !locked(o).includes(d)).map(d => -d);
+    if (id === "resurrection")
       return [p, o].flatMap((hand, k) =>
-        dice
-          .filter((d) =>
-            id === "resurrection"
-              ? hand.cd[d] > 0
-              : !hand.cd[d] && !locked(hand).includes(d),
-          )
-          .map((d) => (k ? -d : d)),
+        dice.filter(d => hand.cd[d] > 0).map(d => k ? -d : d),
       );
   }
   const indices = (hand) =>

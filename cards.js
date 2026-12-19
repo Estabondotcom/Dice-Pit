@@ -1,6 +1,6 @@
 import { held, freezes, removed, canAdd } from "./engine.js";
 import { dice } from "./config.js";
-import { abilityCooldown, powers, targets, reinforcementCost } from "./abilities.js?v=17";
+import { abilityCooldown, powers, targets, reinforcementCost } from "./abilities.js?v=22";
 import { die, rackDie, isFrozen } from "./art.js?v=20";
 
 const cube =

@@ -514,13 +514,27 @@ test("Banish can be nullified or resurrected, otherwise the last affordable die 
   assert.equal(decline.g.winner, 0);
 });
 
+test("Banish rejects self-targeting for either seat without spending the card", () => {
+  const deck = ["banish", "fortune", "freeze"];
+  const b = start(deck, deck);
+  for (const seat of [0, 1]) {
+    assert.deepEqual(targets(view(b.g, seat), "banish"), [-4,-6,-8,-10,-12,-20]);
+    const before = structuredClone(b);
+    assert.throws(() => use(b, seat, "banish", 20), /Invalid ability or target/);
+    assert.deepEqual(b, before);
+    use(b, seat, "banish", -20);
+    assert.equal(b.g.players[1-seat].cd[20], 3);
+  }
+});
+
 test("Banish blocks the current and next two rounds, cannot stack", () => {
   const b = start(
     ["banish", "freeze", "stakes"],
     ["banish", "divine", "reinforce"],
   );
   use(b, 0, "banish", -8);
-  assert.throws(() => use(b, 1, "banish", 8));
+  b.g.players[0].cd[12] = 1;
+  assert.throws(() => use(b, 1, "banish", -12), /Invalid ability or target/);
   pass(b, 1);
   for (let remaining = 3; remaining; remaining--) {
     if (b.g.phase === "setup") pass(b, 1);

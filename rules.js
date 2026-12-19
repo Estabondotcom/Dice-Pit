@@ -1,5 +1,5 @@
 import { defaults, dice } from "./config.js";
-import { powers, abilityCooldown } from "./abilities.js?v=17";
+import { powers, abilityCooldown } from "./abilities.js?v=22";
 
 export function cooldownTable(rules) {
   const rows = dice.map((d) => {
@@ -40,7 +40,7 @@ export function rulebook({ ranked = false } = {}) {
     <p>Spend gold to summon dice. The higher total wins the round. Win the match by leaving your rival unable to summon or by holding more gold at the round limit.</p>
     <details open><summary>How to play</summary>
       <p><b>Choose your cards.</b> Secretly pick three different abilities from ${count} cards. That gives you ${combinations} combinations. Both sets become public once locked. Keep your cards for the match. Each rests for ${abilityCooldown} full rounds after use.</p>
-      <p><b>Before summoning.</b> Restore a die, banish one or force a shared summon. Challenger costs both players gold immediately. Frozen dice return for free. Both occupy normal slots and count toward the minimum of one die.</p>
+      <p><b>Before summoning.</b> Restore a die, banish an opponent’s die or force a shared summon. Challenger costs both players gold immediately. Frozen dice return for free. Both occupy normal slots and count toward the minimum of one die.</p>
       <p><b>Initial Summon.</b> Build a hand of one to three different dice. Tap again to deselect before confirming. Confirmed dice and payments are locked. Your voluntary payment stays hidden until Raise.</p>
       <p><b>Bluffing.</b> Only the initial bet can exceed the cost of your dice. Commit 12g for a 2g D4 and you have 10g credit to add a D20 during Raise. All payments enter the pot. Unused credit stays there and expires this round.</p>
       <p><b>Raise.</b> See both bets, then add dice once or hold. Credit applies first. Pay exactly the difference. All In requires you to fill any slots you can afford. A full hand passes Raise automatically. Voluntary dice choices and credit stay secret until Fight.</p>
@@ -49,7 +49,7 @@ export function rulebook({ ranked = false } = {}) {
     <details><summary>Dice costs and cooldowns</summary>
       ${cooldownTable(defaults)}
       <p>These are normal prices and recovery times. High Stakes doubles prices for one round. D4, D6 and D8 have no natural cooldown. A D20 used in round 1 sits out rounds 2–4 and returns in round 5.</p>
-      <p>Both racks show remaining cooldowns. Ordinary die cooldowns begin after use, even on losses, ties or refunds. Freeze delays that start. Banish blocks an unlocked die immediately for this round and the next two. Die cooldowns never exceed three rounds.</p>
+      <p>Both racks show remaining cooldowns. Ordinary die cooldowns begin after use, even on losses, ties or refunds. Freeze delays that start. Banish blocks one of your opponent’s available, unlocked dice immediately for this round and the next two. Die cooldowns never exceed three rounds.</p>
     </details>
     <details id="abilities"><summary>Special abilities and reactions</summary>
       <p>Tap a card for its effect and legal targets. You can play multiple cards in a round. The starting player alternates each round. Within each phase, take turns until both players pass or have no legal cards. Passing closes that phase for you, but you can still react with Nullify.</p>

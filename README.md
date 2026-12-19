@@ -26,7 +26,7 @@ Every new match starts with a private choice of three distinct cards from twelve
 
 - **Resurrection** clears one die cooldown on either side before summoning. It does not pay for or summon a die.
 - **Challenger** locks a die available to both sides into a normal slot for each. Each player pays immediately. These public payments count toward the initial contributions.
-- **Banish** blocks one unlocked die on either side for the current round and the next two. Nullify can cancel it. If it removes the last affordable die, Resurrection can save that player. Otherwise the match ends before summoning.
+- **Banish** blocks one of your opponent’s available, unlocked dice for the current round and the next two. Nullify can cancel it. If it removes the last affordable die, Resurrection can save that player. Otherwise the match ends before summoning.
 - **All In** requires both sides to add dice through the end of Raise next round while space and funds remain. Locked and frozen dice occupy slots. Players choose the dice.
 - **Sacrifice** removes a friendly roll and an enemy roll of equal or smaller die size. A D12 showing 2 can remove a D10 showing 9. Their payments remain in the pot. Removal cancels pending refunds and Freeze on those dice. Both take normal cooldowns.
 - **Fortune’s Favor** keeps the better of two rolls on a locked die. **Sabotage** then rerolls the highest eligible opposing roll, taking the first in hand order on ties. The new roll stands.
