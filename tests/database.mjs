@@ -218,6 +218,8 @@ async function finishStage(stage, winner) {
   const duel = await startStage(stage);
   assert.equal(duel.stage,stage);
   assert.equal(duel.bot.name,ladder[stage-1].name);
+  assert.deepEqual(duel.board.pending[1].cards,ladder[stage-1].deck);
+  assert.equal(duel.bot.deck,undefined);
   assert.equal((await startStage(stage)).room,duel.room);
   duel.board.g.phase="over";
   duel.board.g.winner=winner;

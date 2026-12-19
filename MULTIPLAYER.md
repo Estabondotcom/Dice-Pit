@@ -64,7 +64,18 @@ Choose **Play Computer** from Lobby or My games. A randomly chosen opponent comm
 | Rook | Hard | Adaptive | 1300 |
 | Nyx | Hard | Adaptive | 1350 |
 
-Rowan pairs Freeze with Fortune’s Favor and Reinforcements. Iona uses Divine Intervention, Resurrection and High Stakes. Rook picks Freeze, Sabotage and Nullify. Nell uses Fortune’s Favor, Reinforcements and Divine Intervention. Garrick combines High Stakes, All In and Challenger. Nyx uses Banish, Sacrifice and Nullify. Other profiles vary their cards between matches.
+Rowan pairs Freeze with Fortune’s Favor and Reinforcements. Iona uses Divine Intervention, Resurrection and High Stakes. Rook picks Freeze, Sabotage and Nullify. Nell uses Fortune’s Favor, Reinforcements and Divine Intervention. Garrick combines High Stakes, All In and Challenger. Nyx uses Banish, Sacrifice and Nullify. The remaining six vary their cards in ranked matches only.
+
+In Campaign, every rival keeps a fixed set across retries and resets. You choose your own three cards anew for each duel. The six campaign-specific sets are listed below.
+
+| Rival | Campaign abilities |
+|---|---|
+| Pip | Divine Intervention, Freeze, Nullify |
+| Sven | Fortune’s Favor, Sabotage, Reinforcements |
+| Mara | Banish, Freeze, Sabotage |
+| Borin | All In, Fortune’s Favor, Challenger |
+| Astrid | Resurrection, Challenger, Sacrifice |
+| Vesper | Resurrection, Reinforcements, Nullify |
 
 Easy and Medium opponents sometimes overlook a third die for a round. Hard opponents consider the full set of legal hands. These ratings are initial design estimates. All rolls and costs follow the same official rules.
 

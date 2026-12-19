@@ -84,8 +84,19 @@ export const roster = [
   },
 ];
 
-// Keep the random match pool independent of the campaign order.
-export const ladder = [...roster].sort((a, b) => a.rating - b.rating);
+// Profiles without a fixed ranked deck get a signature deck in campaign only.
+const campaignDecks = {
+  Pip: ["divine", "freeze", "nullify"],
+  Sven: ["fortune", "sabotage", "reinforce"],
+  Mara: ["banish", "freeze", "sabotage"],
+  Borin: ["allin", "fortune", "challenger"],
+  Astrid: ["resurrection", "challenger", "sacrifice"],
+  Vesper: ["resurrection", "reinforce", "nullify"],
+};
+
+export const ladder = roster
+  .map(bot => ({ ...bot, deck: [...(bot.deck ?? campaignDecks[bot.name])] }))
+  .sort((a, b) => a.rating - b.rating);
 
 export function planMove(board, rng) {
   const { g, bot, model } = board;

@@ -39,7 +39,8 @@ test("surrender does not reveal locked choices", () => {
 });
 
 import { computerGame } from "./supabase/functions/tavern/match.js";
-import { roster } from "./supabase/functions/tavern/opponents.js";
+import { companion, powers } from "./abilities.js";
+import { ladder, roster } from "./supabase/functions/tavern/opponents.js";
 import { view } from "./engine.js";
 import { choose } from "./ai.js";
 test("all computer profiles precommit privately, survive reloads and finish legal matches", () => {
@@ -159,4 +160,25 @@ test("two full hands resolve exactly once with no raise input", () => {
 test("new ranked matches use 50 rounds against humans and computers", () => {
   assert.equal(fresh().g.r.roundLimit, 50);
   assert.equal(computerGame(() => 0.25).g.r.roundLimit, 50);
+});
+
+test("all campaign rivals keep their own three cards while players can redraft", () => {
+  const hands = [["banish", "freeze", "divine"], ["fortune", "allin", "stakes"]];
+  assert.equal(ladder.length, 12);
+  assert.equal(new Set(ladder.map(bot => [...bot.deck].sort().join())).size, 12);
+  for (const rival of ladder) {
+    assert.equal(rival.deck.length, 3);
+    assert.equal(new Set(rival.deck).size, 3);
+    assert.ok(rival.deck.every(id => Object.hasOwn(powers, id)));
+    for (const cards of hands) {
+      const board = companion(rival, undefined, () => assert.fail("Random campaign draft"));
+      assert.equal(board.bot.deck, undefined);
+      assert.deepEqual(visible({ board, seat: 0 }).cards, [null, null]);
+      play(board, 0, { phase: "draft", round: 1, cards });
+      assert.deepEqual(board.g.cards, [cards, rival.deck]);
+      assert.notEqual(board.g.cards[1], rival.deck);
+      play(board, 0, { op: "resign" });
+    }
+  }
+  assert.equal(roster.find(bot => bot.name === "Sven").deck, undefined);
 });

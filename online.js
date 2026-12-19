@@ -1,5 +1,5 @@
 import { tutorial } from "./tutorial.js?v=23";
-import { rulebook } from "./rules.js?v=23";
+import { rulebook } from "./rules.js?v=24";
 import {draftHTML,belt,special,windowHTML,cardClick,notes,details,afterRoll,flash,status as cardStatus,closeCard} from "./cards.js?v=23";
 const picks=new Map();
 function chosen(s){
@@ -237,7 +237,7 @@ function campaign(s, active) {
     <progress max="${rivals.length}" value="${wins}" aria-label="Opponents defeated"></progress>
     ${next ? `<h3>${active ? "Resume" : "Next"} · ${next.name} · ${next.rating} Elo</h3>
       ${button("campaign", wins || losses || active ? "Return to campaign" : "Start campaign", true)}
-      <p>Unranked · Progress saves automatically. Lose and retry the same rival.</p>`
+      <p>Unranked · Progress saves automatically. Each rival keeps the same three abilities. On a retry, you can pick a new set to counter them.</p>`
       : `<p>You earned the Golden robe${losses ? "" : " and the Celestial robe"}. Equip your reward in Summoner.</p>${button("summoner","Choose robe",true)}`}
     <div class="robes">${reward("Golden",golden,"Beat all 12")}${reward("Celestial",celestial,"Beat all 12 undefeated")}</div>
     <ol>${rivals.map(({name,rating}, i) =>
