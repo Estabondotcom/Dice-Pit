@@ -1,6 +1,6 @@
-import { practiceBoard, coach } from "./tutorial.js?v=22";
+import { practiceBoard, coach } from "./tutorial.js?v=23";
 const training = new URLSearchParams(location.search).has("tutorial");
-import { cooldownTable, rulebook } from "./rules.js?v=22";
+import { cooldownTable, rulebook } from "./rules.js?v=23";
 import { matchup, phaseBanner } from "./phase.js";
 import { sound, setSound, roundSounds } from "./sound.js";
 import { dieStatus, refreshRack } from "./rack.js";
@@ -12,9 +12,9 @@ import {
   original,
   strategies,
 } from "./config.js";
-import { view, minimum, held, canAdd, removed } from "./engine.js";
-import { companion, move } from "./abilities.js?v=22";
-import { draftHTML, belt, special, windowHTML, cardClick, notes, details, afterRoll, flash, status as cardStatus } from "./cards.js?v=22";
+import { view, minimum, held, canAdd, removed } from "./engine.js?v=23";
+import { companion, move } from "./abilities.js?v=23";
+import { draftHTML, belt, special, windowHTML, cardClick, notes, details, afterRoll, flash, status as cardStatus } from "./cards.js?v=23";
 import { die, rackDie, isFrozen, coin, portrait, pile, netBadge } from "./art.js?v=20";
 const $ = (id) => document.getElementById(id);
 const html = (id, s) => ($(id).innerHTML = s);
@@ -288,7 +288,7 @@ function side(p, i) {
 const who = (i) => (i === 0 ? "You" : prefs.ai);
 const netGold = (p) => netBadge(p.net);
 const outcome = (h) =>
-  h.beforeSummon ? "Banish · "+who(h.gameWinner)+" won" : h.winner === null
+  h.beforeSummon ? "Pre-summon · "+who(h.gameWinner)+" won" : h.winner === null
     ? "Tie · " + h.carry + (h.gameWinner === null ? " carried" : " left in pot")
     : who(h.winner) + (h.winner ? " wins · " : " win · ") + netGold(h.players[h.winner]);
 const duels = (h) =>
@@ -339,7 +339,7 @@ function render() {
               " to summon"
             : g.allIn ? "All In · Fill affordable slots" : "Raise or hold") +
           "</div>"
-      : h.beforeSummon ? "Banish · "+who(1-h.gameWinner)+" cannot summon. "+notes(h.events,0)
+      : h.beforeSummon ? (h.sudden.length ? "Neither player can summon"+duels(h) : who(1-h.gameWinner)+" cannot summon.")+notes(h.events,0)
       : '<div class="rolls">' +
           [1, 0]
             .map((i) => {
@@ -378,7 +378,7 @@ function render() {
   $("action").classList.remove("committed");
   $("action").textContent = {
     summon: "Summon dice",
-    raise: "Confirm raise",
+    raise: g.filling ? "Confirm All In" : "Confirm raise",
     result: "Next Round",
     over: "New game",
   }[g.phase];
@@ -678,7 +678,7 @@ function simulationForm(r) {
 dialog.onclose = () => worker?.terminate();
 function runSim(f, r) {
   worker?.terminate();
-  worker = new Worker(new URL("./worker.js?v=22", import.meta.url), {
+  worker = new Worker(new URL("./worker.js?v=23", import.meta.url), {
     type: "module",
   });
   const count = +f.count.value;

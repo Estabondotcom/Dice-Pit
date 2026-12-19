@@ -1,5 +1,5 @@
 import { defaults, dice } from "./config.js";
-import { powers, abilityCooldown } from "./abilities.js?v=22";
+import { powers, abilityCooldown } from "./abilities.js?v=23";
 
 export function cooldownTable(rules) {
   const rows = dice.map((d) => {
@@ -22,7 +22,7 @@ const rankedRules = `
   </details>`;
 
 function abilityGuide() {
-  return ["Pre-summon", "Pre-roll", "Post-roll", "Reaction"].map(phase => {
+  return ["Pre-summon", "Before rolling", "Pre-roll", "Post-roll", "Reaction"].map(phase => {
     const entries = Object.values(powers)
       .filter(([, timing]) => timing === phase)
       .map(([name, , desc]) => `<p><b>${name}</b> · ${desc}</p>`);
@@ -59,11 +59,12 @@ export function rulebook({ ranked = false } = {}) {
     </details>
     <details><summary>Card combinations and exceptions</summary>
       <p><b>Resurrection + Challenger.</b> Restore either player’s D20 before forcing it. Both players need a free slot, an available D20 and enough gold. The public payment counts toward each initial bet.</p>
-      <p><b>High Stakes + All In.</b> At double prices a Challenger D12 costs 12g each. With two slots and 10g left, you could add a D4 and D6, or spend all 10g on a D10. Choose your dice, but keep adding while space and funds remain. Credit counts.</p>
+      <p><b>Any time before rolling.</b> Play Resurrection or All In during pre-summon, while choosing your initial summon or raise, or in the final pre-roll window. Resurrection alone does not reopen a locked hand. With All In active, any affordable open slots must be filled before rolling, even after Raise. Credit applies first.</p>
+      <p><b>High Stakes + All In.</b> Play High Stakes during pre-summon. At double prices a Challenger D12 costs 12g each. With two slots and 10g left, you could add a D4 and D6, or spend all 10g on a D10. Choose your dice, but keep adding while space and funds remain. Credit counts.</p>
       <p><b>Fortune’s Favor + Sabotage.</b> Keep the better roll first. Sabotage then rerolls the highest eligible enemy die, breaking ties by hand order. Frozen rolls are immune to both effects.</p>
       <p><b>Freeze + Sacrifice.</b> Sacrifice compares die sizes. A D12 showing 2 can remove a D10 showing 9. Both rolls disappear from the total and lose any pending freezes or refunds. Their payments stay in the pot.</p>
       <p><b>Reinforcements + Divine Intervention.</b> The bonus D6 can join a normal D6. Pay from your balance, never unused credit. Under High Stakes a 6 refunds 3g, or Divine returns the full 6g. You cannot collect both. The bonus die has no die cooldown.</p>
-      <p>Freeze, High Stakes and All In require another scheduled round. High Stakes cannot stack. A frozen roll occupies a normal slot next round, even if it began as a bonus D6.</p>
+      <p>Only Freeze requires another scheduled round. High Stakes cannot stack. If Challenger has already charged gold, both players must be able to pay the difference. A frozen roll occupies a normal slot next round, even if it began as a bonus D6.</p>
     </details>
     <details><summary>Refunds, ties and net gold</summary>
       <p>Each remaining maximum roll refunds that die’s base cost before payout, even on a loss or tie. The full roll still counts. Extra gold and High Stakes do not increase critical refunds. Divine Intervention replaces the critical refund with the price paid.</p>
@@ -72,7 +73,7 @@ export function rulebook({ ranked = false } = {}) {
     </details>
     <details><summary>Winning the match</summary>
       <p>If Banish would block your last affordable die, use Nullify to stop it. If it resolves, use Resurrection to restore an affordable die or lose before summoning.</p>
-      <p>You may spend your last gold. After payout, you lose if you cannot afford any available die next round. A D4 normally costs 2g, or 4g under High Stakes. A frozen die lets you play for free.</p>
+      <p>You may spend your last gold. After payout, you lose if you cannot afford any available die next round. A D4 normally costs 2g, or 4g under High Stakes. If doubled prices leave you unable to summon, restore an affordable die or lose before summoning. If neither player can summon, both roll a free D20 for sudden death. A frozen die lets you play for free.</p>
       <p>If both survive the last round, most gold wins. Gold left in the pot belongs to neither side. Equal balances at the limit or simultaneous elimination trigger free D20 rolls until one player rolls higher, without refunds.</p>
       ${ranked ? "" : "<p>In solo Settings, change the limit or enter 0 to play until elimination. Playtesting changes apply only to solo games.</p>"}
     </details>

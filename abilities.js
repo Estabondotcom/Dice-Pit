@@ -4,7 +4,7 @@ import {
   held,
   freezes,
   removed,
-  banishLoss,
+  setupLoss,
   canAdd,
   commit,
   next,
@@ -12,7 +12,7 @@ import {
   settle,
   validateAction,
   view,
-} from "./engine.js";
+} from "./engine.js?v=23";
 import { choose, observe } from "./ai.js";
 
 export const abilityCooldown = 10;
@@ -30,8 +30,8 @@ export const powers = {
   ],
   resurrection: [
     "Resurrection",
-    "Pre-summon",
-    "Clear one die cooldown on either side, including Banish. Summoning still costs gold.",
+    "Before rolling",
+    "Any time before rolling, clear one die cooldown on either side, including Banish. Summoning still costs gold.",
   ],
   challenger: [
     "Challenger",
@@ -50,8 +50,8 @@ export const powers = {
   ],
   allin: [
     "All In",
-    "Post-roll",
-    "Next round, both sides must keep adding dice through Raise while a slot and an affordable die remain. You choose which dice.",
+    "Before rolling",
+    "Play any time before rolling. Both sides must fill affordable slots this round. After Raise, locked dice stay and credit applies first.",
   ],
   sacrifice: [
     "Sacrifice",
@@ -65,8 +65,8 @@ export const powers = {
   ],
   stakes: [
     "High Stakes",
-    "Post-roll",
-    "Double paid summoning costs for both sides next round only. Frozen dice stay free. Reinforcements costs 6 gold.",
+    "Pre-summon",
+    "Before initial summons, double both sides’ costs this round, including Challenger. Frozen dice stay free. Reinforcements costs 6 gold.",
   ],
   divine: [
     "Divine Intervention",
@@ -95,6 +95,11 @@ export function targets(s, id) {
         ? dice.filter((d) => p.cd[d] && r.cost[d] <= p.gold)
         : [];
     }
+    if (id === "stakes" && !s.stakes) {
+      // Challenger can already have charged both players during this window.
+      const surcharge = sum((s.forced ?? []).map(d => r.cost[d]));
+      return Math.min(p.gold, o.gold) >= surcharge ? [null] : [];
+    }
     const locked = (hand) => [
       ...held(hand).map((x) => x.die),
       ...(s.forced ?? []),
@@ -112,6 +117,9 @@ export function targets(s, id) {
     // Negative targets belong to the opponent. Only Resurrection can target either side.
     if (id === "banish")
       return dice.filter(d => !o.cd[d] && !locked(o).includes(d)).map(d => -d);
+  }
+  if (["setup", "summon", "raise", "pre"].includes(phase)) {
+    if (id === "allin" && !s.allIn) return [null];
     if (id === "resurrection")
       return [p, o].flatMap((hand, k) =>
         dice.filter(d => hand.cd[d] > 0).map(d => k ? -d : d),
@@ -133,8 +141,6 @@ export function targets(s, id) {
           : [];
       return [...legal(o), ...legal(p).map((j) => -1 - j)];
     }
-    if (id === "stakes" && !last && !s.nextStakes) return [null];
-    if (id === "allin" && !last && !s.nextAllIn) return [null];
     if (id === "sacrifice")
       return indices(p).flatMap((a) =>
         indices(o)
@@ -200,7 +206,7 @@ export function companion(bot, r, rng = Math.random) {
 }
 
 // Only public information and this seat's own hand reach ability decisions.
-// Estimate the next bankroll from public rolls before deciding on High Stakes.
+// Estimate the next bankroll from public rolls before freezing an enemy die.
 function projectedGold(s, seat) {
   const hands = [s.self, s.other];
   let pot = s.pot;
@@ -262,7 +268,7 @@ export function strategy(s, style = "Tactical") {
         case "resurrection": {
           const type = Math.abs(j);
           const combo =
-            available(s, s.seat, "challenger") &&
+            phase === "setup" && available(s, s.seat, "challenger") &&
             r.cost[type] <= Math.min(p.gold, o.gold);
           if (!p.dice.length && !canAdd(r, p)) score = 100;
           else if (combo && type >= 10 && !(j > 0 ? o : p).cd[type])
@@ -301,7 +307,7 @@ export function strategy(s, style = "Tactical") {
           break;
         }
         case "allin":
-          if (s.nextStakes || p.gold >= o.gold || s.round > 3) score = 6;
+          if (s.stakes || p.gold >= o.gold || s.round > 3) score = 6;
           break;
         case "fortune":
           if (last || d >= (bold ? 10 : 12) || s.pot >= 24 || p.gold < 6)
@@ -347,8 +353,7 @@ export function strategy(s, style = "Tactical") {
               (diff < 0 ? r.cost[o.dice[j]] / 4 : 0);
           break;
         case "stakes": {
-          const ours = projectedGold(s, 0),
-            theirs = projectedGold(s, 1);
+          const ours = p.gold, theirs = o.gold;
           if (available(s, s.seat, "allin") && ours >= theirs && ours >= 20)
             score = 9;
           else if (
@@ -403,7 +408,9 @@ function apply(g, action, rng) {
       break;
     }
     case "allin":
-      g.nextAllIn = true;
+      // Preserve already declared post-roll cards in older saved matches.
+      if (action.stage === "post") g.nextAllIn = true;
+      else g.allIn = true;
       break;
     case "sacrifice":
       j.split(":")
@@ -415,9 +422,22 @@ function apply(g, action, rng) {
           hand.freezes = freezes(hand).filter((x) => x !== slot);
         });
       break;
-    case "stakes":
-      g.nextStakes = true;
+    case "stakes": {
+      if (action.stage === "post") {
+        g.nextStakes = true;
+        break;
+      }
+      g.stakes = true;
+      const surcharge = sum((g.forced ?? []).map(d => g.baseCost[d]));
+      g.r.cost = Object.fromEntries(dice.map(d => [d, 2 * g.baseCost[d]]));
+      g.players.forEach((hand, seat) => {
+        hand.gold -= surcharge;
+        hand.initial += surcharge;
+        g.pot += surcharge;
+        if (!hand.dice.length && !canAdd(g.r, hand)) g.passed[seat] = false;
+      });
       break;
+    }
     case "divine":
       p.divine = j;
       break;
@@ -442,8 +462,12 @@ function resolve(b, rng) {
   g.phase = a.stage;
   b.pending = a.saved;
   delete g.reaction;
-  if (!a.counter || a.reversed) apply(g, a, rng);
-  else {
+  if (!a.counter || a.reversed) {
+    apply(g, a, rng);
+    // A submitted raise stays locked if All In or Resurrection opens more choices.
+    if (g.allIn && g.phase === "raise" && b.pending[1 - a.actor])
+      g.earlyRaise = 1 - a.actor;
+  } else {
     const event = g.events.find((e) => e.actor === a.actor && e.id === a.id);
     if (event) event.cancelled = true;
   }
@@ -471,7 +495,7 @@ function card(b, i, input, rng) {
     g.events.push({
       actor: i,
       id,
-      ...(g.phase === "setup" ? { target: j } : {}),
+      ...(g.phase === "setup" || id === "resurrection" ? { target: j } : {}),
     });
     if (g.phase === "react") {
       if (g.reaction.counter) {
@@ -506,7 +530,7 @@ function windowStart(b, phase) {
 function newStage(b) {
   const { g } = b;
   b.pending = g.players.map((p) =>
-    g.phase === "raise" && p.dice.length === g.r.max
+    g.phase === "raise" && (p.dice.length === g.r.max || (g.filling && !canAdd(g.r, p)))
       ? { add: [], pay: 0 }
       : null,
   );
@@ -519,7 +543,7 @@ function decide(b, rng) {
       !g.allIn && rng() < bot.mistake
         ? Math.max(v.self.dice.length, Math.min(2, v.r.max))
         : v.r.max;
-  v.r.max = b.handLimit ?? v.r.max;
+  if (!g.allIn) v.r.max = b.handLimit ?? v.r.max;
   b.pending[1] = choose(bot.style, v, b.model, rng);
 }
 
@@ -527,16 +551,25 @@ function decide(b, rng) {
 function advance(b, rng) {
   const { g } = b;
   while (g.phase !== "over") {
+    // A late All In adds a compulsory top-up, never a replacement hand.
+    if (g.phase === "pre" && g.allIn && g.players.some(p => canAdd(g.r, p))) {
+      g.phase = "raise";
+      g.filling = true;
+      newStage(b);
+      continue;
+    }
     if (["setup", "pre", "post", "react"].includes(g.phase)) {
       const i = b.pending[0] ? 1 : 0;
       if (g.phase !== "react") {
         // A player without targets may gain one after an opposing cast.
-        const blocked =
-          g.phase === "setup"
-            ? g.players.findIndex((p) => !p.dice.length && !canAdd(g.r, p))
-            : -1;
+        const blocked = g.phase === "setup"
+          ? [0, 1].filter(seat => {
+              const p = g.players[seat];
+              return !p.dice.length && !canAdd(g.r, p);
+            })
+          : [];
         const eligible = (seat) => {
-          if (blocked !== -1 && blocked !== seat) return false;
+          if (blocked.length && !blocked.includes(seat)) return false;
           if (g.passed[seat]) return false;
           const s = view(g, seat);
           return g.cards[seat].some((id) => targets(s, id).length);
@@ -546,8 +579,8 @@ function advance(b, rng) {
             priority(b, 1 - i);
             continue;
           }
-          if (blocked !== -1) {
-            b.result = banishLoss(g, blocked);
+          if (blocked.length) {
+            b.result = setupLoss(g, blocked, rng);
             continue;
           }
           if (g.phase === "setup") {
@@ -583,8 +616,10 @@ function advance(b, rng) {
       windowStart(b, "setup");
       continue;
     } else commit(g, g.phase, b.pending, rng);
-    if (g.phase === "pre") windowStart(b, "pre");
-    else newStage(b);
+    if (g.phase === "pre") {
+      delete g.filling;
+      windowStart(b, "pre");
+    } else newStage(b);
   }
   b.pending = [null, null];
 }

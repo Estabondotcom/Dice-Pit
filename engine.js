@@ -44,6 +44,7 @@ export function view(g, i) {
         stakes: g.stakes,
         nextStakes: g.nextStakes,
         allIn: g.allIn,
+        filling: g.filling,
         nextAllIn: g.nextAllIn,
         forced: g.forced,
 
@@ -124,7 +125,11 @@ export function commit(g, phase, actions, rng = Math.random) {
     "Stage closed.",
   );
   const { players, r } = g;
-  players.forEach((p, i) => validateAction(g, p, actions[i]));
+  players.forEach((p, i) => {
+    const prior = phase === "raise" && g.earlyRaise === i;
+    validateAction(prior ? { ...g, allIn: false } : g, p, actions[i]);
+  });
+  delete g.earlyRaise;
   players.forEach((p, i) => {
     const { add, pay } = actions[i];
     p.dice.push(...add);
@@ -170,11 +175,11 @@ export function rollHands(g, rng) {
   g.phase = "post";
 }
 
-// After a last-die Banish, settle only the match. There is no roll,
-// ordinary pot award, refund, or cooldown tick.
-export function banishLoss(g, seat) {
+// Pre-summon elimination never awards the pot or ticks cooldowns.
+export function setupLoss(g, blocked, rng) {
   g.phase = "over";
-  g.winner = 1 - seat;
+  const sudden = blocked.length === 2 ? duel(rng) : [];
+  g.winner = sudden.length ? Number(sudden.at(-1)[0] < sudden.at(-1)[1]) : 1 - blocked[0];
   g.players.forEach((p, i) =>
     Object.assign(p, {
       rolls: held(p).map((x) => x.value),
@@ -182,8 +187,8 @@ export function banishLoss(g, seat) {
       refund: 0,
       refunds: p.dice.map(() => 0),
       net: 0,
-      out: i === seat,
-      blocked: i === seat,
+      out: blocked.includes(i),
+      blocked: blocked.includes(i) && dice.some(d => g.r.cost[d] <= p.gold),
     }),
   );
   return {
@@ -196,22 +201,21 @@ export function banishLoss(g, seat) {
     players: g.players,
     winner: g.winner,
     gameWinner: g.winner,
-    sudden: [],
+    sudden,
     tiebreak: [],
     runoff: [],
   };
 }
+function duel(rng) {
+  const rolls = [];
+  do {
+    rolls.push(pair(() => 1 + Math.floor(rng() * 20)));
+  } while (rolls.at(-1)[0] === rolls.at(-1)[1]);
+  return rolls;
+}
 export function settle(g, rng = Math.random) {
   check(g.phase === "post", "Roll before settling.");
   const { players, r, round } = g;
-  const roll = (d) => 1 + Math.floor(rng() * d);
-  function duel() {
-    const rolls = [];
-    do {
-      rolls.push(pair(() => roll(20)));
-    } while (rolls.at(-1)[0] === rolls.at(-1)[1]);
-    return rolls;
-  }
   const gross = g.pot;
   const base = g.baseCost || r.cost;
   const nextCost = (d) => base[d] * (g.nextStakes ? 2 : 1);
@@ -260,7 +264,7 @@ export function settle(g, rng = Math.random) {
     g.pot -= p.refund;
   }
   const diff = players[0].total - players[1].total;
-  const runoff = !diff && !r.carry ? duel() : [];
+  const runoff = !diff && !r.carry ? duel(rng) : [];
   const score =
     diff || (runoff.length ? runoff.at(-1)[0] - runoff.at(-1)[1] : 0);
   const winner = score === 0 ? null : Number(score < 0);
@@ -288,7 +292,7 @@ export function settle(g, rng = Math.random) {
     p.out = !p.keep && !affordable.some((d) => !p.cd[d]);
     p.blocked = p.out && affordable.length > 0;
   }
-  const sudden = players.every((p) => p.out) ? duel() : [];
+  const sudden = players.every((p) => p.out) ? duel(rng) : [];
   if (sudden.length) g.winner = Number(sudden.at(-1)[0] < sudden.at(-1)[1]);
   else if (players.some((p) => p.out)) g.winner = Number(players[0].out);
   const atLimit =
@@ -296,7 +300,7 @@ export function settle(g, rng = Math.random) {
   const tiebreak = [];
   if (atLimit) {
     const lead = players[0].gold - players[1].gold;
-    if (lead === 0) tiebreak.push(...duel());
+    if (lead === 0) tiebreak.push(...duel(rng));
     g.winner = lead
       ? Number(lead < 0)
       : Number(tiebreak.at(-1)[0] < tiebreak.at(-1)[1]);

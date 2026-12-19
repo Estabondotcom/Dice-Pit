@@ -1,6 +1,6 @@
-import { tutorial } from "./tutorial.js?v=22";
-import { rulebook } from "./rules.js?v=22";
-import {draftHTML,belt,special,windowHTML,cardClick,notes,details,afterRoll,flash,status as cardStatus,closeCard} from "./cards.js?v=22";
+import { tutorial } from "./tutorial.js?v=23";
+import { rulebook } from "./rules.js?v=23";
+import {draftHTML,belt,special,windowHTML,cardClick,notes,details,afterRoll,flash,status as cardStatus,closeCard} from "./cards.js?v=23";
 const picks=new Map();
 function chosen(s){
   if(!picks.has(s.room))picks.set(s.room,[]);
@@ -12,7 +12,7 @@ import { dieStatus, refreshRack } from "./rack.js";
 import { AuthClient } from "./vendor/auth.js";
 import { die, rackDie, isFrozen, coin, cloaks, portrait, netBadge } from "./art.js?v=20";
 import { dice, price, defaults } from "./config.js";
-import { minimum, held, canAdd, removed } from "./engine.js";
+import { minimum, held, canAdd, removed } from "./engine.js?v=23";
 
 const url = "https://rsbevtsqvvyukcbkhejz.supabase.co";
 const key = "sb_publishable_Ztf9duzvCdEkT9Jpx9qoHw_QMD034cE";
@@ -308,7 +308,7 @@ function replay(s) {
       .map(
         (
           h,
-        ) => `<details><summary>Round ${h.round} · ${h.beforeSummon?"Banish · ":""}${h.winner === null ? "Tie" : "Won by " + name(h.winner)}</summary>
+        ) => `<details><summary>Round ${h.round} · ${h.beforeSummon?"Pre-summon · ":""}${h.winner === null ? "Tie" : "Won by " + name(h.winner)}</summary>
  ${h.players.map((p, i) => `${rolledHand(p, name(i))}<p>Initial ${p.initial} · Raise ${p.raise}${p.reinforcementFee ? " · Reinforcements " + p.reinforcementFee : ""} · Refund ${p.refund}<br>${netBadge(p.net)} · Balance ${p.gold}</p>`).join("")}
  ${playoffs(h, name)}${notes(h.events,s.seat)}<p>Pot ${h.gross} · Awarded ${h.award} · Remaining ${h.carry}</p></details>`,
       )
@@ -383,7 +383,7 @@ function renderMatch(s) {
   const label = (i) => (i === seat ? "You" : opponent);
   let center = "Pot · " + s.pot + " gold" + cardStatus(s),
     controls = "";
-  if (result?.beforeSummon) center="Banish · "+label(1-result.gameWinner)+" cannot summon."+notes(result.events,seat);
+  if (result?.beforeSummon) center=(result.sudden.length ? "Neither player can summon · Sudden death"+playoffs(result,label) : label(1-result.gameWinner)+" cannot summon.")+notes(result.events,seat);
   else if (result && (ended || reviewing || phase === "result")) {
     center =
       "<div>Round " +
@@ -474,7 +474,7 @@ function renderMatch(s) {
       $("dice-cost").textContent = price(s.r, [...self.dice.slice(held(self).length), ...selected]);
       const submit=page.querySelector('[data-op="play"]');
       submit.disabled=!!(phase==="raise" && s.allIn && canAdd(s.r,self,selected));
-      if(s.allIn && phase==="raise") submit.textContent=submit.disabled?"Add another die":"Confirm raise";
+      if(s.allIn && phase==="raise") submit.textContent=submit.disabled?"Add another die":s.filling?"Confirm All In":"Confirm raise";
       pay = $("amount").valueAsNumber;
       $("credit").textContent = Math.max(
         0,

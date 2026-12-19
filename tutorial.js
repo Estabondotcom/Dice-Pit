@@ -1,4 +1,4 @@
-import { draft, move } from "./abilities.js?v=22";
+import { draft, move } from "./abilities.js?v=23";
 import { defaults } from "./config.js";
 
 export function tutorial(invited = false) {
@@ -81,7 +81,7 @@ export function practiceBoard() {
   };
 }
 
-function instruction({ phase, round }, chosen, selected, pay) {
+function instruction({ phase, round, players }, chosen, selected, pay) {
   const die = (d) => '#human [data-d="' + d + '"]';
   const action = (text) => ["#action", text];
   if (phase === "draft")
@@ -152,6 +152,8 @@ function instruction({ phase, round }, chosen, selected, pay) {
         : "Confirm your raise. You pay only the remaining cost.",
     );
   }
+  if (phase === "pre" && round === 3 && players[0].fortune != null)
+    return ["[data-pass]", "Fortune’s Favor is ready. Pass on Resurrection to roll your dice."];
   if (phase === "pre" && round === 3)
     return [
       '[data-side="0"][data-spell="fortune"]',

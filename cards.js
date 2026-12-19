@@ -1,6 +1,6 @@
-import { held, freezes, removed, canAdd } from "./engine.js";
+import { held, freezes, removed, canAdd } from "./engine.js?v=23";
 import { dice } from "./config.js";
-import { abilityCooldown, powers, targets, reinforcementCost } from "./abilities.js?v=22";
+import { abilityCooldown, powers, targets, reinforcementCost } from "./abilities.js?v=23";
 import { die, rackDie, isFrozen } from "./art.js?v=20";
 
 const cube =
@@ -169,7 +169,7 @@ export function status(s) {
       "Challenger · D" + d + " locked · " + s.r.cost[d] + "g paid each",
     );
   if (s.allIn)
-    frozen.push("All In · Fill affordable slots by the end of Raise");
+    frozen.push("All In · Fill affordable slots before rolling");
   if (s.nextAllIn) frozen.push("All In next round");
   if (s.phase === "summon" || s.phase === "raise")
     for (const e of s.events ?? []) {
@@ -182,7 +182,7 @@ export function status(s) {
           );
       }
     }
-  if (s.stakes) frozen.push("High Stakes · Double costs");
+  if (s.stakes) frozen.push("High Stakes · Double costs this round");
   if (s.nextStakes) frozen.push("Double costs next round");
   return frozen.length
     ? '<p class="spell-log">' + frozen.join(" · ") + "</p>"

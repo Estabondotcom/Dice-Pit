@@ -169,6 +169,27 @@ try {
   await solo.locator("[data-target]").first().tap();
   await solo.waitForSelector(".roll.removed");
   assert.equal(await solo.locator(".roll.removed").count(),2);
+  // High Stakes is offered before summoning. The tactical rival counters it.
+  await solo.reload();
+  await draftCards(solo,["stakes","allin","resurrection"]);
+  await solo.tap('[data-spell=stakes][data-state=Ready]');
+  await solo.tap("[data-target]");
+  await solo.tap("[data-pass]");
+  await solo.waitForSelector('#human [data-spell=allin][data-state=Ready]');
+  await solo.tap('#human [data-d="4"]');
+  await solo.tap("#action");
+  await solo.waitForSelector("text=Confirm raise");
+  await solo.waitForTimeout(600);
+  await solo.tap("#action");
+  await solo.tap('.ability-window [data-spell=allin][data-state=Ready]');
+  await solo.tap("[data-target]");
+  await solo.waitForSelector('#human [data-d="4"].locked');
+  assert.ok(await solo.isDisabled("#action"));
+  for (const d of [6,8]) await solo.tap('#human [data-d="'+d+'"]');
+  assert.equal(await solo.textContent("#action"),"Confirm All In");
+  assert.equal(await solo.inputValue("#pay"),"7");
+  await solo.tap("#action");
+  await solo.waitForSelector("#arena .roll");
   await solo.close();
 
   let holdPoll;
@@ -292,6 +313,7 @@ try {
       await tap('[data-spell="fortune"]');
       assert.ok(await p.isDisabled('[data-target="1"]'));
       await tap("[data-target]");
+      await tap("[data-pass]");
       await p.waitForSelector("#action.guided");
       assert.match(await p.innerText("#arena"), /= 19/);
       assert.equal(await p.evaluate(() => localStorage.getItem("pit-stats")), null);
@@ -321,7 +343,7 @@ try {
   assert.equal(await rules.locator("#abilities b").count(), 12);
   assert.match(await rules.innerText(), /10 rounds left/);
   assert.deepEqual(await rules.locator("#abilities h3").allTextContents(),
-    ["Pre-summon", "Pre-roll", "Post-roll", "Reaction"]);
+    ["Pre-summon", "Before rolling", "Pre-roll", "Post-roll", "Reaction"]);
   await rules.locator("summary", { hasText: "Card combinations" }).tap();
   assert.match(await rules.innerText(), /a D10 showing 9/);
   await rules.locator("#ranked summary").tap();
