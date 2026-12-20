@@ -1,4 +1,4 @@
-import { draft, move } from "./abilities.js?v=23";
+import { draft, move } from "./abilities.js?v=25";
 import { defaults } from "./config.js";
 
 export function tutorial(invited = false) {

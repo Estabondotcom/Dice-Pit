@@ -1,5 +1,5 @@
 import { game, commit, next, view } from "./engine.js?v=23";
-import { draft, loadout, move, strategy } from "./abilities.js?v=23";
+import { draft, loadout, move, strategy } from "./abilities.js?v=25";
 import { dice } from "./config.js";
 import { choose, observe } from "./ai.js";
 export function simulate(

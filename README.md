@@ -38,7 +38,7 @@ Every new match starts with a private choice of three distinct cards from twelve
 
 Cards can be combined in the same round. For example, restore a D20 on either side before Challenger forces both players to pay for it. If High Stakes and All In are active together, that D20 costs 20 gold per player. Each side then chooses how to fill remaining affordable slots. Freeze can preserve your own high roll or lock in a rival’s low one. Even a frozen bonus D6 takes a normal slot next round.
 
-Pre-roll decisions follow the raise. Post-roll decisions happen before payouts. The opening seat alternates each round. Players take turns until both have passed or run out of eligible cards. Passing closes that window for you, but you may still respond with Nullify. Simulations let you toggle abilities to compare against the original benchmarks.
+Pre-roll decisions follow the raise. Post-roll decisions happen before payouts. The opening seat alternates each round. Players take turns until both have passed or run out of eligible cards. After the roll, a pass lasts until your rival’s next card takes effect. You can see the updated dice and totals, then play any eligible card or pass again before payout. Nullify still happens before the effect. Simulations let you toggle abilities to compare against the original benchmarks.
 
 ## Play
 

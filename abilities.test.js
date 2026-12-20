@@ -241,6 +241,7 @@ test("a full refund cannot duplicate a critical or prevent a bonus D6 critical",
   pass(b, 1);
   assert.ok(targets(view(b.g, 0), "divine").includes(1));
   use(b, 0, "divine", 0);
+  pass(b, 1);
   pass(b, 0);
   assert.deepEqual(b.result.players[0].refunds, [10, 3]);
 });
@@ -613,6 +614,7 @@ test("Divine refunds a doubled bonus D6 once even on a critical", () => {
   use(b, 0, "reinforce", null, () => 0.99);
   pass(b, 1);
   use(b, 0, "divine", 1);
+  pass(b, 1);
   assert.deepEqual(b.result.players[0].refunds, [0, 6]);
 });
 
@@ -815,4 +817,41 @@ test("pre-roll Resurrection under All In reopens only newly affordable slots", (
   send(b,0,{add:[6],pay:3});
   assert.equal(b.g.phase,"post");
   assert.equal(b.g.players[0].gold,0);
+});
+
+test("a passed player sees the bonus roll and can respond before payout, even after reload", () => {
+  const b = start(post, post);
+  hands(b, [8], [6], sequence(0.6, 0.2));
+  const stalePass = { phase: "post", step: b.g.step, round: 1, pass: true };
+  pass(b, 0);
+  use(b, 1, "reinforce", null, () => 0.7);
+  const saved = JSON.parse(JSON.stringify(b));
+  const s = visible({ board: saved, seat: 0 });
+  assert.equal(s.phase, "post");
+  assert.equal(s.waiting, false);
+  assert.equal(s.result, null);
+  assert.equal(s.other.rolls[s.other.bonus], 5);
+  assert.equal(s.other.total, 7);
+  assert.deepEqual(targets(s, "reinforce"), [null]);
+  assert.deepEqual(targets(s, "divine"), [0]);
+  assert.throws(() => move(saved, 0, stalePass), /window changed/);
+  use(saved, 0, "reinforce", null, () => 0.5);
+  assert.equal(saved.g.players[0].total, 9);
+  pass(saved, 1);
+  pass(saved, 0);
+  assert.equal(saved.result.winner, 0);
+  assert.equal(saved.result.gross, 13);
+});
+
+test("a cancelled Reinforcement does not roll or reopen an earlier pass", () => {
+  const b = start(["divine","nullify","freeze"], ["reinforce","fortune","sabotage"]);
+  hands(b, [6], [6]);
+  pass(b, 1);
+  pass(b, 0);
+  use(b, 1, "reinforce");
+  assert.equal(b.g.phase, "react");
+  use(b, 0, "nullify");
+  assert.equal(b.result.gross, 6);
+  assert.equal(b.result.players[1].bonus, undefined);
+  assert.equal(b.result.events.at(-2).cancelled, true);
 });

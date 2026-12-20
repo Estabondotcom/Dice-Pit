@@ -464,6 +464,9 @@ function resolve(b, rng) {
   delete g.reaction;
   if (!a.counter || a.reversed) {
     apply(g, a, rng);
+    // A post-roll pass accepts only the current board. Let the rival see
+    // the resolved effect before deciding again, even after an earlier pass.
+    if (g.phase === "post") g.passed[1 - a.actor] = false;
     // A submitted raise stays locked if All In or Resurrection opens more choices.
     if (g.allIn && g.phase === "raise" && b.pending[1 - a.actor])
       g.earlyRaise = 1 - a.actor;

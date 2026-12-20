@@ -1,6 +1,6 @@
 import { held, freezes, removed, canAdd } from "./engine.js?v=23";
 import { dice } from "./config.js";
-import { abilityCooldown, powers, targets, reinforcementCost } from "./abilities.js?v=23";
+import { abilityCooldown, powers, targets, reinforcementCost } from "./abilities.js?v=25";
 import { die, rackDie, isFrozen } from "./art.js?v=20";
 
 const cube =
@@ -268,7 +268,9 @@ export function windowHTML(s, label) {
       (s.waiting ? "Reaction pending" : "Cancel with Nullify or allow it.")
     : rescue
       ? "No affordable die remains. Use Resurrection now or lose the match."
-      : "Use a highlighted card or pass for this window.";
+      : post
+        ? "Play a card or pass. If your rival’s card takes effect, you can respond again with any eligible card."
+        : "Use a highlighted card or pass for this window.";
   return `<div class="ability-window">
  <strong>${label} · ${s.other.gold} gold</strong>${belt(s, true)}
  <div id="arena"><h3>${title} · ${s.pot} gold</h3>${status(s)}

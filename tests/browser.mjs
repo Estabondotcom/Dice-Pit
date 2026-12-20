@@ -366,7 +366,7 @@ try {
   await bob.waitForSelector("text=Invite sent");
   await bob.click("[data-op=leave]");
   await alice.click("[data-op=accept]");
-  await draftCards(alice,["fortune","nullify","resurrection"]);
+  await draftCards(alice,["fortune","nullify","reinforce"]);
   await bob.click("[data-op=open]");
   await draftCards(bob,["nullify","reinforce","divine"]);
   await alice.waitForSelector(".versus");
@@ -412,7 +412,17 @@ try {
   await bob.tap('[data-spell="nullify"][data-state="Ready"]');
   await bob.tap("[data-target]");
   await alice.tap("[data-pass]");
-  await bob.waitForSelector("text=After the roll");
+  // Bob issued the challenge, so he has first post-roll priority.
+  await bob.waitForSelector('[data-spell=divine][data-state=Ready]');
+  await bob.tap("[data-pass]");
+  await alice.tap('[data-spell=reinforce][data-state=Ready]');
+  await alice.tap("[data-target]");
+  await bob.waitForSelector('[data-spell=divine][data-state=Ready]');
+  assert.match(await bob.innerText("#arena"), /Bonus D6 · [1-6]/);
+  await bob.tap('[data-spell=divine][data-state=Ready]');
+  await bob.tap("[data-target]");
+  await alice.tap("text=Allow ability");
+  await bob.waitForSelector("text=Divine D4");
   await bob.tap("[data-pass]");
   await alice.waitForSelector("text=Round 1 · Results");
   await bob.waitForSelector("text=Round 1 · Results");
@@ -433,9 +443,9 @@ try {
   const faces = (page) =>
     page.locator("#arena .roll svg.die text").allTextContents();
   const values = await faces(alice);
-  assert.equal(values.length, 2);
-  assert.ok(values.every((value) => /^[1-4]$/.test(value)));
-  assert.deepEqual(await faces(bob), [...values].reverse());
+  assert.equal(values.length, 3);
+  assert.match(values[0]+values[1]+values[2], /^[1-4][1-4][1-6]$/);
+  assert.deepEqual(await faces(bob), [values[1],values[2],values[0]]);
   await alice.click("[data-op=next]");
   for (const d of [4, 6, 8]) await alice.tap(`#my-rack [data-d="${d}"]`);
   await alice.click("[data-op=play]");

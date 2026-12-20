@@ -1,6 +1,6 @@
-import { tutorial } from "./tutorial.js?v=23";
-import { rulebook } from "./rules.js?v=24";
-import {draftHTML,belt,special,windowHTML,cardClick,notes,details,afterRoll,flash,status as cardStatus,closeCard} from "./cards.js?v=23";
+import { tutorial } from "./tutorial.js?v=25";
+import { rulebook } from "./rules.js?v=25";
+import {draftHTML,belt,special,windowHTML,cardClick,notes,details,afterRoll,flash,status as cardStatus,closeCard} from "./cards.js?v=25";
 const picks=new Map();
 function chosen(s){
   if(!picks.has(s.room))picks.set(s.room,[]);
